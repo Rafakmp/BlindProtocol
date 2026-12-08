@@ -1,0 +1,809 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7354862c02b34544b9fa3a375789eb6, type: 3}
+  m_Name: Laboratory
+  m_EditorClassIdentifier: BlindProtocol.Runtime::BlindProtocol.Core.LaboratoryContent
+  minimum: {x: -48, y: -36}
+  maximum: {x: 48, y: 36}
+  spawn: {x: -38, y: 0.05, z: -24}
+  rooms:
+  - <Name>k__BackingField: 01 // INTAKE
+    <Center>k__BackingField: {x: -32, y: 0, z: -18}
+    <Accent>k__BackingField: {r: 0.15, g: 0.65, b: 0.75, a: 1}
+    <Purpose>k__BackingField: 0
+  - <Name>k__BackingField: 02 // DATA ARCHIVE
+    <Center>k__BackingField: {x: 0, y: 0, z: -18}
+    <Accent>k__BackingField: {r: 0.15, g: 0.65, b: 0.75, a: 1}
+    <Purpose>k__BackingField: 1
+  - <Name>k__BackingField: 03 // DISPATCH
+    <Center>k__BackingField: {x: 32, y: 0, z: -18}
+    <Accent>k__BackingField: {r: 0.9, g: 0.55, b: 0.15, a: 1}
+    <Purpose>k__BackingField: 2
+  - <Name>k__BackingField: 04 // ANALYSIS
+    <Center>k__BackingField: {x: -32, y: 0, z: 18}
+    <Accent>k__BackingField: {r: 0.6, g: 0.4, b: 0.85, a: 1}
+    <Purpose>k__BackingField: 3
+  - <Name>k__BackingField: 05 // BIOPROCESS
+    <Center>k__BackingField: {x: 0, y: 0, z: 18}
+    <Accent>k__BackingField: {r: 0.6, g: 0.4, b: 0.85, a: 1}
+    <Purpose>k__BackingField: 4
+  - <Name>k__BackingField: 06 // HIGH CONTAINMENT
+    <Center>k__BackingField: {x: 32, y: 0, z: 18}
+    <Accent>k__BackingField: {r: 0.9, g: 0.55, b: 0.15, a: 1}
+    <Purpose>k__BackingField: 5
+  blocks:
+  - <Name>k__BackingField: Facility floor
+    <Position>k__BackingField: {x: 0, y: -0.25, z: 0}
+    <Size>k__BackingField: {x: 96, y: 0.5, z: 72}
+    <Color>k__BackingField: {r: 0.075, g: 0.1, b: 0.12, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: Facility ceiling
+    <Position>k__BackingField: {x: 0, y: 6.2, z: 0}
+    <Size>k__BackingField: {x: 96, y: 0.25, z: 72}
+    <Color>k__BackingField: {r: 0.08, g: 0.1, b: 0.12, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: North perimeter
+    <Position>k__BackingField: {x: 0, y: 3, z: 36}
+    <Size>k__BackingField: {x: 96, y: 6, z: 0.4}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: South perimeter
+    <Position>k__BackingField: {x: 0, y: 3, z: -36}
+    <Size>k__BackingField: {x: 96, y: 6, z: 0.4}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: East perimeter
+    <Position>k__BackingField: {x: 48, y: 3, z: 0}
+    <Size>k__BackingField: {x: 0.4, y: 6, z: 72}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: West perimeter
+    <Position>k__BackingField: {x: -48, y: 3, z: 0}
+    <Size>k__BackingField: {x: 0.4, y: 6, z: 72}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 01 // INTAKE floor
+    <Position>k__BackingField: {x: -32, y: 0.015, z: -18}
+    <Size>k__BackingField: {x: 23.5, y: 0.03, z: 21.5}
+    <Color>k__BackingField: {r: 0.11, g: 0.23399998, b: 0.27, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 01 // INTAKE portal wall
+    <Position>k__BackingField: {x: -38.75, y: 2.5, z: -29}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 01 // INTAKE portal wall
+    <Position>k__BackingField: {x: -25.25, y: 2.5, z: -29}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 01 // INTAKE portal header
+    <Position>k__BackingField: {x: -32, y: 4.2, z: -29}
+    <Size>k__BackingField: {x: 3, y: 1.6, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 01 // INTAKE side wall
+    <Position>k__BackingField: {x: -44, y: 2.5, z: -18}
+    <Size>k__BackingField: {x: 0.35, y: 5, z: 22}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 01 // INTAKE cover island
+    <Position>k__BackingField: {x: -39, y: 1, z: -18}
+    <Size>k__BackingField: {x: 1.5, y: 2, z: 4}
+    <Color>k__BackingField: {r: 0.14, g: 0.2, b: 0.23, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 01 // INTAKE aisle marker
+    <Position>k__BackingField: {x: -33.8, y: 0.035, z: -18}
+    <Size>k__BackingField: {x: 0.12, y: 0.025, z: 21}
+    <Color>k__BackingField: {r: 0.15, g: 0.65, b: 0.75, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 01 // INTAKE portal wall
+    <Position>k__BackingField: {x: -38.75, y: 2.5, z: -7}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 01 // INTAKE portal wall
+    <Position>k__BackingField: {x: -25.25, y: 2.5, z: -7}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 01 // INTAKE portal header
+    <Position>k__BackingField: {x: -32, y: 4.2, z: -7}
+    <Size>k__BackingField: {x: 3, y: 1.6, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 01 // INTAKE side wall
+    <Position>k__BackingField: {x: -20, y: 2.5, z: -18}
+    <Size>k__BackingField: {x: 0.35, y: 5, z: 22}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 01 // INTAKE cover island
+    <Position>k__BackingField: {x: -25, y: 1, z: -18}
+    <Size>k__BackingField: {x: 1.5, y: 2, z: 4}
+    <Color>k__BackingField: {r: 0.14, g: 0.2, b: 0.23, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 01 // INTAKE aisle marker
+    <Position>k__BackingField: {x: -30.2, y: 0.035, z: -18}
+    <Size>k__BackingField: {x: 0.12, y: 0.025, z: 21}
+    <Color>k__BackingField: {r: 0.15, g: 0.65, b: 0.75, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 02 // DATA ARCHIVE floor
+    <Position>k__BackingField: {x: 0, y: 0.015, z: -18}
+    <Size>k__BackingField: {x: 23.5, y: 0.03, z: 21.5}
+    <Color>k__BackingField: {r: 0.11, g: 0.23399998, b: 0.27, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 02 // DATA ARCHIVE portal wall
+    <Position>k__BackingField: {x: -6.75, y: 2.5, z: -29}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 02 // DATA ARCHIVE portal wall
+    <Position>k__BackingField: {x: 6.75, y: 2.5, z: -29}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 02 // DATA ARCHIVE portal header
+    <Position>k__BackingField: {x: 0, y: 4.2, z: -29}
+    <Size>k__BackingField: {x: 3, y: 1.6, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 02 // DATA ARCHIVE side wall
+    <Position>k__BackingField: {x: -12, y: 2.5, z: -18}
+    <Size>k__BackingField: {x: 0.35, y: 5, z: 22}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 02 // DATA ARCHIVE cover island
+    <Position>k__BackingField: {x: -7, y: 1.25, z: -18}
+    <Size>k__BackingField: {x: 2, y: 2.5, z: 8}
+    <Color>k__BackingField: {r: 0.14, g: 0.2, b: 0.23, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 02 // DATA ARCHIVE aisle marker
+    <Position>k__BackingField: {x: -1.8, y: 0.035, z: -18}
+    <Size>k__BackingField: {x: 0.12, y: 0.025, z: 21}
+    <Color>k__BackingField: {r: 0.15, g: 0.65, b: 0.75, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 02 // DATA ARCHIVE portal wall
+    <Position>k__BackingField: {x: -6.75, y: 2.5, z: -7}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 02 // DATA ARCHIVE portal wall
+    <Position>k__BackingField: {x: 6.75, y: 2.5, z: -7}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 02 // DATA ARCHIVE portal header
+    <Position>k__BackingField: {x: 0, y: 4.2, z: -7}
+    <Size>k__BackingField: {x: 3, y: 1.6, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 02 // DATA ARCHIVE side wall
+    <Position>k__BackingField: {x: 12, y: 2.5, z: -18}
+    <Size>k__BackingField: {x: 0.35, y: 5, z: 22}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 02 // DATA ARCHIVE cover island
+    <Position>k__BackingField: {x: 7, y: 1.25, z: -18}
+    <Size>k__BackingField: {x: 2, y: 2.5, z: 8}
+    <Color>k__BackingField: {r: 0.14, g: 0.2, b: 0.23, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 02 // DATA ARCHIVE aisle marker
+    <Position>k__BackingField: {x: 1.8, y: 0.035, z: -18}
+    <Size>k__BackingField: {x: 0.12, y: 0.025, z: 21}
+    <Color>k__BackingField: {r: 0.15, g: 0.65, b: 0.75, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 03 // DISPATCH floor
+    <Position>k__BackingField: {x: 32, y: 0.015, z: -18}
+    <Size>k__BackingField: {x: 23.5, y: 0.03, z: 21.5}
+    <Color>k__BackingField: {r: 0.26, g: 0.21399999, b: 0.15, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 03 // DISPATCH portal wall
+    <Position>k__BackingField: {x: 25.25, y: 2.5, z: -29}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 03 // DISPATCH portal wall
+    <Position>k__BackingField: {x: 38.75, y: 2.5, z: -29}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 03 // DISPATCH portal header
+    <Position>k__BackingField: {x: 32, y: 4.2, z: -29}
+    <Size>k__BackingField: {x: 3, y: 1.6, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 03 // DISPATCH side wall
+    <Position>k__BackingField: {x: 20, y: 2.5, z: -18}
+    <Size>k__BackingField: {x: 0.35, y: 5, z: 22}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 03 // DISPATCH cover island
+    <Position>k__BackingField: {x: 25, y: 0.9, z: -18}
+    <Size>k__BackingField: {x: 3, y: 1.8, z: 6}
+    <Color>k__BackingField: {r: 0.14, g: 0.2, b: 0.23, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 03 // DISPATCH aisle marker
+    <Position>k__BackingField: {x: 30.2, y: 0.035, z: -18}
+    <Size>k__BackingField: {x: 0.12, y: 0.025, z: 21}
+    <Color>k__BackingField: {r: 0.9, g: 0.55, b: 0.15, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 03 // DISPATCH portal wall
+    <Position>k__BackingField: {x: 25.25, y: 2.5, z: -7}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 03 // DISPATCH portal wall
+    <Position>k__BackingField: {x: 38.75, y: 2.5, z: -7}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 03 // DISPATCH portal header
+    <Position>k__BackingField: {x: 32, y: 4.2, z: -7}
+    <Size>k__BackingField: {x: 3, y: 1.6, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 03 // DISPATCH side wall
+    <Position>k__BackingField: {x: 44, y: 2.5, z: -18}
+    <Size>k__BackingField: {x: 0.35, y: 5, z: 22}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 03 // DISPATCH cover island
+    <Position>k__BackingField: {x: 39, y: 0.9, z: -18}
+    <Size>k__BackingField: {x: 3, y: 1.8, z: 6}
+    <Color>k__BackingField: {r: 0.14, g: 0.2, b: 0.23, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 03 // DISPATCH aisle marker
+    <Position>k__BackingField: {x: 33.8, y: 0.035, z: -18}
+    <Size>k__BackingField: {x: 0.12, y: 0.025, z: 21}
+    <Color>k__BackingField: {r: 0.9, g: 0.55, b: 0.15, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 04 // ANALYSIS floor
+    <Position>k__BackingField: {x: -32, y: 0.015, z: 18}
+    <Size>k__BackingField: {x: 23.5, y: 0.03, z: 21.5}
+    <Color>k__BackingField: {r: 0.2, g: 0.184, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 04 // ANALYSIS portal wall
+    <Position>k__BackingField: {x: -38.75, y: 2.5, z: 7}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 04 // ANALYSIS portal wall
+    <Position>k__BackingField: {x: -25.25, y: 2.5, z: 7}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 04 // ANALYSIS portal header
+    <Position>k__BackingField: {x: -32, y: 4.2, z: 7}
+    <Size>k__BackingField: {x: 3, y: 1.6, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 04 // ANALYSIS side wall
+    <Position>k__BackingField: {x: -44, y: 2.5, z: 18}
+    <Size>k__BackingField: {x: 0.35, y: 5, z: 22}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 04 // ANALYSIS cover island
+    <Position>k__BackingField: {x: -39, y: 0.55, z: 18}
+    <Size>k__BackingField: {x: 3, y: 1.1, z: 5}
+    <Color>k__BackingField: {r: 0.14, g: 0.2, b: 0.23, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 04 // ANALYSIS aisle marker
+    <Position>k__BackingField: {x: -33.8, y: 0.035, z: 18}
+    <Size>k__BackingField: {x: 0.12, y: 0.025, z: 21}
+    <Color>k__BackingField: {r: 0.6, g: 0.4, b: 0.85, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 04 // ANALYSIS portal wall
+    <Position>k__BackingField: {x: -38.75, y: 2.5, z: 29}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 04 // ANALYSIS portal wall
+    <Position>k__BackingField: {x: -25.25, y: 2.5, z: 29}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 04 // ANALYSIS portal header
+    <Position>k__BackingField: {x: -32, y: 4.2, z: 29}
+    <Size>k__BackingField: {x: 3, y: 1.6, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 04 // ANALYSIS side wall
+    <Position>k__BackingField: {x: -20, y: 2.5, z: 18}
+    <Size>k__BackingField: {x: 0.35, y: 5, z: 22}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 04 // ANALYSIS cover island
+    <Position>k__BackingField: {x: -25, y: 0.55, z: 18}
+    <Size>k__BackingField: {x: 3, y: 1.1, z: 5}
+    <Color>k__BackingField: {r: 0.14, g: 0.2, b: 0.23, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 04 // ANALYSIS aisle marker
+    <Position>k__BackingField: {x: -30.2, y: 0.035, z: 18}
+    <Size>k__BackingField: {x: 0.12, y: 0.025, z: 21}
+    <Color>k__BackingField: {r: 0.6, g: 0.4, b: 0.85, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 05 // BIOPROCESS floor
+    <Position>k__BackingField: {x: 0, y: 0.015, z: 18}
+    <Size>k__BackingField: {x: 23.5, y: 0.03, z: 21.5}
+    <Color>k__BackingField: {r: 0.2, g: 0.184, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 05 // BIOPROCESS portal wall
+    <Position>k__BackingField: {x: -6.75, y: 2.5, z: 7}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 05 // BIOPROCESS portal wall
+    <Position>k__BackingField: {x: 6.75, y: 2.5, z: 7}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 05 // BIOPROCESS portal header
+    <Position>k__BackingField: {x: 0, y: 4.2, z: 7}
+    <Size>k__BackingField: {x: 3, y: 1.6, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 05 // BIOPROCESS side wall
+    <Position>k__BackingField: {x: -12, y: 2.5, z: 18}
+    <Size>k__BackingField: {x: 0.35, y: 5, z: 22}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 05 // BIOPROCESS cover island
+    <Position>k__BackingField: {x: -7, y: 0.8, z: 18}
+    <Size>k__BackingField: {x: 3, y: 1.6, z: 4}
+    <Color>k__BackingField: {r: 0.14, g: 0.2, b: 0.23, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 05 // BIOPROCESS aisle marker
+    <Position>k__BackingField: {x: -1.8, y: 0.035, z: 18}
+    <Size>k__BackingField: {x: 0.12, y: 0.025, z: 21}
+    <Color>k__BackingField: {r: 0.6, g: 0.4, b: 0.85, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 05 // BIOPROCESS portal wall
+    <Position>k__BackingField: {x: -6.75, y: 2.5, z: 29}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 05 // BIOPROCESS portal wall
+    <Position>k__BackingField: {x: 6.75, y: 2.5, z: 29}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 05 // BIOPROCESS portal header
+    <Position>k__BackingField: {x: 0, y: 4.2, z: 29}
+    <Size>k__BackingField: {x: 3, y: 1.6, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 05 // BIOPROCESS side wall
+    <Position>k__BackingField: {x: 12, y: 2.5, z: 18}
+    <Size>k__BackingField: {x: 0.35, y: 5, z: 22}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 05 // BIOPROCESS cover island
+    <Position>k__BackingField: {x: 7, y: 0.8, z: 18}
+    <Size>k__BackingField: {x: 3, y: 1.6, z: 4}
+    <Color>k__BackingField: {r: 0.14, g: 0.2, b: 0.23, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 05 // BIOPROCESS aisle marker
+    <Position>k__BackingField: {x: 1.8, y: 0.035, z: 18}
+    <Size>k__BackingField: {x: 0.12, y: 0.025, z: 21}
+    <Color>k__BackingField: {r: 0.6, g: 0.4, b: 0.85, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 06 // HIGH CONTAINMENT floor
+    <Position>k__BackingField: {x: 32, y: 0.015, z: 18}
+    <Size>k__BackingField: {x: 23.5, y: 0.03, z: 21.5}
+    <Color>k__BackingField: {r: 0.26, g: 0.21399999, b: 0.15, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 06 // HIGH CONTAINMENT portal wall
+    <Position>k__BackingField: {x: 25.25, y: 2.5, z: 7}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 06 // HIGH CONTAINMENT portal wall
+    <Position>k__BackingField: {x: 38.75, y: 2.5, z: 7}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 06 // HIGH CONTAINMENT portal header
+    <Position>k__BackingField: {x: 32, y: 4.2, z: 7}
+    <Size>k__BackingField: {x: 3, y: 1.6, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 06 // HIGH CONTAINMENT side wall
+    <Position>k__BackingField: {x: 20, y: 2.5, z: 18}
+    <Size>k__BackingField: {x: 0.35, y: 5, z: 22}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 06 // HIGH CONTAINMENT cover island
+    <Position>k__BackingField: {x: 25, y: 1, z: 18}
+    <Size>k__BackingField: {x: 2, y: 2, z: 5}
+    <Color>k__BackingField: {r: 0.14, g: 0.2, b: 0.23, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 06 // HIGH CONTAINMENT aisle marker
+    <Position>k__BackingField: {x: 30.2, y: 0.035, z: 18}
+    <Size>k__BackingField: {x: 0.12, y: 0.025, z: 21}
+    <Color>k__BackingField: {r: 0.9, g: 0.55, b: 0.15, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 06 // HIGH CONTAINMENT portal wall
+    <Position>k__BackingField: {x: 25.25, y: 2.5, z: 29}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 06 // HIGH CONTAINMENT portal wall
+    <Position>k__BackingField: {x: 38.75, y: 2.5, z: 29}
+    <Size>k__BackingField: {x: 10.5, y: 5, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 06 // HIGH CONTAINMENT portal header
+    <Position>k__BackingField: {x: 32, y: 4.2, z: 29}
+    <Size>k__BackingField: {x: 3, y: 1.6, z: 0.35}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 06 // HIGH CONTAINMENT side wall
+    <Position>k__BackingField: {x: 44, y: 2.5, z: 18}
+    <Size>k__BackingField: {x: 0.35, y: 5, z: 22}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 06 // HIGH CONTAINMENT cover island
+    <Position>k__BackingField: {x: 39, y: 1, z: 18}
+    <Size>k__BackingField: {x: 2, y: 2, z: 5}
+    <Color>k__BackingField: {r: 0.14, g: 0.2, b: 0.23, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: 06 // HIGH CONTAINMENT aisle marker
+    <Position>k__BackingField: {x: 33.8, y: 0.035, z: 18}
+    <Size>k__BackingField: {x: 0.12, y: 0.025, z: 21}
+    <Color>k__BackingField: {r: 0.9, g: 0.55, b: 0.15, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 0
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: Observation deck
+    <Position>k__BackingField: {x: 0, y: 2.85, z: -32}
+    <Size>k__BackingField: {x: 16, y: 0.3, z: 6}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: Observation access ramp
+    <Position>k__BackingField: {x: 14, y: 1.35, z: -32}
+    <Size>k__BackingField: {x: 12.369317, y: 0.3, z: 3}
+    <Color>k__BackingField: {r: 0.2, g: 0.25, b: 0.29, a: 1}
+    <DrawOnMap>k__BackingField: 0
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: -0.12218326, w: 0.9925076}
+  - <Name>k__BackingField: Observation north rail
+    <Position>k__BackingField: {x: 0, y: 3.55, z: -35}
+    <Size>k__BackingField: {x: 16, y: 1.1, z: 0.15}
+    <Color>k__BackingField: {r: 0.9, g: 0.55, b: 0.15, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: Observation west rail
+    <Position>k__BackingField: {x: -8, y: 3.55, z: -32}
+    <Size>k__BackingField: {x: 0.15, y: 1.1, z: 6}
+    <Color>k__BackingField: {r: 0.9, g: 0.55, b: 0.15, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  - <Name>k__BackingField: Observation south rail
+    <Position>k__BackingField: {x: 0, y: 3.55, z: -29}
+    <Size>k__BackingField: {x: 16, y: 1.1, z: 0.15}
+    <Color>k__BackingField: {r: 0.9, g: 0.55, b: 0.15, a: 1}
+    <DrawOnMap>k__BackingField: 1
+    <Navigation>k__BackingField: 1
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+  items:
+  - <Id>k__BackingField: door-start
+    <DisplayName>k__BackingField: Intake airlock
+    <Kind>k__BackingField: 0
+    <Position>k__BackingField: {x: -32, y: 1.65, z: -7}
+    <Scale>k__BackingField: {x: 3, y: 3.3, z: 0.3}
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+    <InitiallyAvailable>k__BackingField: 1
+  - <Id>k__BackingField: door-lab
+    <DisplayName>k__BackingField: Bioprocess airlock
+    <Kind>k__BackingField: 0
+    <Position>k__BackingField: {x: 0, y: 1.65, z: 7}
+    <Scale>k__BackingField: {x: 3, y: 3.3, z: 0.3}
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+    <InitiallyAvailable>k__BackingField: 1
+  - <Id>k__BackingField: door-security
+    <DisplayName>k__BackingField: Containment airlock
+    <Kind>k__BackingField: 0
+    <Position>k__BackingField: {x: 32, y: 1.65, z: 7}
+    <Scale>k__BackingField: {x: 3, y: 3.3, z: 0.3}
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+    <InitiallyAvailable>k__BackingField: 1
+  - <Id>k__BackingField: pc-alpha
+    <DisplayName>k__BackingField: Intake terminal
+    <Kind>k__BackingField: 1
+    <Position>k__BackingField: {x: -36, y: 0.75, z: -18}
+    <Scale>k__BackingField: {x: 1.4, y: 1.5, z: 1.4}
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+    <InitiallyAvailable>k__BackingField: 1
+  - <Id>k__BackingField: pc-beta
+    <DisplayName>k__BackingField: Archive terminal
+    <Kind>k__BackingField: 1
+    <Position>k__BackingField: {x: -4, y: 0.75, z: -18}
+    <Scale>k__BackingField: {x: 1.4, y: 1.5, z: 1.4}
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+    <InitiallyAvailable>k__BackingField: 1
+  - <Id>k__BackingField: pc-gamma
+    <DisplayName>k__BackingField: Containment terminal
+    <Kind>k__BackingField: 1
+    <Position>k__BackingField: {x: 28, y: 0.75, z: 18}
+    <Scale>k__BackingField: {x: 1.4, y: 1.5, z: 1.4}
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+    <InitiallyAvailable>k__BackingField: 1
+  - <Id>k__BackingField: chemical-a
+    <DisplayName>k__BackingField: Analysis reagent
+    <Kind>k__BackingField: 2
+    <Position>k__BackingField: {x: -36, y: 0.75, z: 22}
+    <Scale>k__BackingField: {x: 1.4, y: 1.5, z: 1.4}
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+    <InitiallyAvailable>k__BackingField: 1
+  - <Id>k__BackingField: chemical-b
+    <DisplayName>k__BackingField: Bioprocess reagent
+    <Kind>k__BackingField: 2
+    <Position>k__BackingField: {x: -4, y: 0.75, z: 22}
+    <Scale>k__BackingField: {x: 1.4, y: 1.5, z: 1.4}
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+    <InitiallyAvailable>k__BackingField: 1
+  - <Id>k__BackingField: chemical-special
+    <DisplayName>k__BackingField: Maximum-purity reagent
+    <Kind>k__BackingField: 2
+    <Position>k__BackingField: {x: 36, y: 0.75, z: 22}
+    <Scale>k__BackingField: {x: 1.4, y: 1.5, z: 1.4}
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+    <InitiallyAvailable>k__BackingField: 0
+  - <Id>k__BackingField: extraction
+    <DisplayName>k__BackingField: Dispatch extraction
+    <Kind>k__BackingField: 3
+    <Position>k__BackingField: {x: 36, y: 0.75, z: -22}
+    <Scale>k__BackingField: {x: 1.4, y: 1.5, z: 1.4}
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+    <InitiallyAvailable>k__BackingField: 1
+  - <Id>k__BackingField: console-left
+    <DisplayName>k__BackingField: Biometric console A
+    <Kind>k__BackingField: 4
+    <Position>k__BackingField: {x: 28, y: 0.75, z: 12}
+    <Scale>k__BackingField: {x: 1.4, y: 1.5, z: 1.4}
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+    <InitiallyAvailable>k__BackingField: 1
+  - <Id>k__BackingField: console-right
+    <DisplayName>k__BackingField: Biometric console B
+    <Kind>k__BackingField: 4
+    <Position>k__BackingField: {x: 36, y: 0.75, z: 12}
+    <Scale>k__BackingField: {x: 1.4, y: 1.5, z: 1.4}
+    <Rotation>k__BackingField: {x: 0, y: 0, z: 0, w: 0}
+    <InitiallyAvailable>k__BackingField: 1
+  - <Id>k__BackingField: camera-a
+    <DisplayName>k__BackingField: Analysis camera
+    <Kind>k__BackingField: 5
+    <Position>k__BackingField: {x: -32, y: 4, z: 8}
+    <Scale>k__BackingField: {x: 0.35, y: 0.35, z: 0.35}
+    <Rotation>k__BackingField: {x: 0.15643448, y: 0, z: 0, w: 0.98768836}
+    <InitiallyAvailable>k__BackingField: 1
+  - <Id>k__BackingField: camera-b
+    <DisplayName>k__BackingField: Bioprocess camera
+    <Kind>k__BackingField: 5
+    <Position>k__BackingField: {x: 0, y: 4, z: 8}
+    <Scale>k__BackingField: {x: 0.35, y: 0.35, z: 0.35}
+    <Rotation>k__BackingField: {x: 0.15643448, y: 0, z: 0, w: 0.98768836}
+    <InitiallyAvailable>k__BackingField: 1
+  - <Id>k__BackingField: camera-c
+    <DisplayName>k__BackingField: Dispatch camera
+    <Kind>k__BackingField: 5
+    <Position>k__BackingField: {x: 32, y: 4, z: -8}
+    <Scale>k__BackingField: {x: 0.35, y: 0.35, z: 0.35}
+    <Rotation>k__BackingField: {x: -0.000000006837968, y: 0.98768836, z: -0.15643448, w: -0.00000004317323}
+    <InitiallyAvailable>k__BackingField: 1
+  guards:
+  - id: guard-chaser
+    displayName: Chaser
+    role: 0
+    color: {r: 1, g: 0, b: 0, a: 1}
+    waypoints:
+    - {x: -42, y: 0, z: 0}
+    - {x: -16, y: 0, z: 0}
+    - {x: -16, y: 0, z: 32}
+    - {x: -42, y: 0, z: 32}
+  - id: guard-ambusher
+    displayName: Ambusher
+    role: 1
+    color: {r: 1, g: 0.4, b: 0, a: 1}
+    waypoints:
+    - {x: -10, y: 0, z: 12}
+    - {x: 10, y: 0, z: 12}
+    - {x: 10, y: 0, z: 24}
+    - {x: -10, y: 0, z: 24}
+  - id: guard-flanker
+    displayName: Flanker
+    role: 2
+    color: {r: 1, g: 0, b: 1, a: 1}
+    waypoints:
+    - {x: 16, y: 0, z: 0}
+    - {x: 44, y: 0, z: 0}
+    - {x: 44, y: 0, z: -32}
+    - {x: 24, y: 0, z: -32}
+  - id: guard-specialist
+    displayName: Patrol Specialist
+    role: 3
+    color: {r: 0, g: 1, b: 1, a: 1}
+    waypoints:
+    - {x: 16, y: 0, z: 0}
+    - {x: 44, y: 0, z: 0}
+    - {x: 44, y: 0, z: 32}
+    - {x: 16, y: 0, z: 32}

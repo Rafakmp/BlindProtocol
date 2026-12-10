@@ -93,14 +93,22 @@ namespace BlindProtocol.Core
                 }
             }
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(.26f,.31f,.36f);
+            // Dark and tense: the room lights give orientation, the flashlight does the seeing.
+            RenderSettings.ambientLight = new Color(.1f,.122f,.15f);
+            RenderSettings.reflectionIntensity = .15f;
+            foreach (Light sceneLight in Object.FindObjectsByType<Light>())
+            {
+                if (sceneLight.type != LightType.Directional) continue;
+                sceneLight.intensity = .04f;
+                sceneLight.shadows = LightShadows.None;
+            }
             RenderSettings.fog = true;
-            RenderSettings.fogColor = new Color(.05f,.075f,.09f);
+            RenderSettings.fogColor = new Color(.012f,.02f,.028f);
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = .008f;
+            RenderSettings.fogDensity = .016f;
             foreach (LaboratoryRoomDefinition room in layout.Rooms)
             {
-                CreateLight(root.transform, room.Name + " work light", room.Center + new Vector3(0,4.4f,0), Color.Lerp(Color.white,room.Accent,.18f), 36, 40);
+                CreateLight(root.transform, room.Name + " work light", room.Center + new Vector3(0,4.4f,0), Color.Lerp(Color.white,room.Accent,.3f), 22, 11);
                 // A visible fixture under the light so the ceiling reads as built, not as a light source.
                 CreateDecorBox(root.transform, room.Name + " lamp housing", room.Center + new Vector3(0,4.15f,0), new Vector3(1.9f,.12f,1.1f), new Color(.08f,.1f,.12f), false);
                 CreateDecorBox(root.transform, room.Name + " lamp lens", room.Center + new Vector3(0,4.08f,0), new Vector3(1.7f,.03f,0.95f), Color.Lerp(Color.white,room.Accent,.35f), true);
@@ -123,7 +131,7 @@ namespace BlindProtocol.Core
             }
             foreach (float x in new[] { -40f,-20f,0f,20f,40f })
             {
-                CreateLight(root.transform, "Concourse light", new Vector3(x,4.5f,0), new Color(.55f,.75f,1), 24, 28);
+                CreateLight(root.transform, "Concourse light", new Vector3(x,4.5f,0), new Color(.55f,.75f,1), 15, 6);
                 CreateDecorBox(root.transform, "Concourse lamp " + x, new Vector3(x,4.25f,0), new Vector3(1.2f,.1f,.9f), new Color(.08f,.1f,.12f), false);
                 CreateDecorBox(root.transform, "Concourse lens " + x, new Vector3(x,4.19f,0), new Vector3(1f,.03f,.75f), new Color(.7f,.85f,1f), true);
             }

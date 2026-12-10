@@ -136,8 +136,8 @@ namespace BlindProtocol.Core
         {
             if (flashlight == null || !flashlight.IsOn) return false;
             Vector3 direction = transform.position + Vector3.up * .5f - flashlight.Origin;
-            if (direction.sqrMagnitude > flashlight.Range * flashlight.Range || Vector3.Angle(flashlight.Direction, direction) > 24f) return false;
-            return Physics.Raycast(flashlight.Origin, direction.normalized, out RaycastHit hit, flashlight.Range, ~0, QueryTriggerInteraction.Ignore)
+            if (direction.sqrMagnitude > flashlight.DetectionRange * flashlight.DetectionRange || Vector3.Angle(flashlight.Direction, direction) > 24f) return false;
+            return Physics.Raycast(flashlight.Origin, direction.normalized, out RaycastHit hit, flashlight.DetectionRange, ~0, QueryTriggerInteraction.Ignore)
                 && hit.transform.root == transform.root;
         }
     }
@@ -266,6 +266,14 @@ namespace BlindProtocol.Core
             part.GetComponent<Renderer>().sharedMaterial = Material(color, emissive);
         }
 
+        private static Transform Joint(Transform parent, string name, Vector3 localPosition)
+        {
+            Transform joint = new GameObject(name).transform;
+            joint.SetParent(parent, false);
+            joint.localPosition = localPosition;
+            return joint;
+        }
+
         public static void Build(GameObject root, Color accent)
         {
             Renderer capsule = root.GetComponent<Renderer>();
@@ -273,33 +281,48 @@ namespace BlindProtocol.Core
             Color uniform = new(.13f, .16f, .18f);
             Color armor = new(.27f, .32f, .35f);
             Color dark = new(.07f, .09f, .1f);
-            Transform t = root.transform;
 
-            Part(t, "Guard leg L", new Vector3(-.12f, -.55f, 0f), new Vector3(.17f, .9f, .2f), uniform);
-            Part(t, "Guard leg R", new Vector3(.12f, -.55f, 0f), new Vector3(.17f, .9f, .2f), uniform);
-            Part(t, "Guard boot L", new Vector3(-.12f, -.97f, .05f), new Vector3(.19f, .12f, .3f), dark);
-            Part(t, "Guard boot R", new Vector3(.12f, -.97f, .05f), new Vector3(.19f, .12f, .3f), dark);
-            Part(t, "Guard knee pad L", new Vector3(-.12f, -.5f, .11f), new Vector3(.16f, .18f, .04f), armor);
-            Part(t, "Guard knee pad R", new Vector3(.12f, -.5f, .11f), new Vector3(.16f, .18f, .04f), armor);
-            Part(t, "Guard pelvis", new Vector3(0f, -.08f, 0f), new Vector3(.44f, .2f, .26f), uniform);
-            Part(t, "Guard belt", new Vector3(0f, .03f, 0f), new Vector3(.48f, .08f, .29f), dark);
-            Part(t, "Guard belt pouch", new Vector3(.2f, .01f, .13f), new Vector3(.12f, .12f, .08f), armor);
-            Part(t, "Guard torso", new Vector3(0f, .34f, 0f), new Vector3(.5f, .6f, .3f), uniform);
-            Part(t, "Guard chest plate", new Vector3(0f, .46f, .03f), new Vector3(.54f, .32f, .3f), armor);
-            Part(t, "Guard shoulder L", new Vector3(-.34f, .6f, 0f), new Vector3(.2f, .16f, .3f), armor);
-            Part(t, "Guard shoulder R", new Vector3(.34f, .6f, 0f), new Vector3(.2f, .16f, .3f), armor);
-            Part(t, "Guard arm L", new Vector3(-.36f, .3f, 0f), new Vector3(.13f, .5f, .15f), uniform);
-            Part(t, "Guard arm R", new Vector3(.36f, .3f, 0f), new Vector3(.13f, .5f, .15f), uniform);
-            Part(t, "Guard glove L", new Vector3(-.36f, .02f, 0f), new Vector3(.14f, .16f, .17f), dark);
-            Part(t, "Guard glove R", new Vector3(.36f, .02f, 0f), new Vector3(.14f, .16f, .17f), dark);
-            Part(t, "Guard neck", new Vector3(0f, .68f, 0f), new Vector3(.14f, .08f, .14f), dark);
-            Part(t, "Guard head", new Vector3(0f, .82f, 0f), new Vector3(.24f, .24f, .24f), new Color(.34f, .3f, .28f));
-            Part(t, "Guard helmet", new Vector3(0f, .92f, 0f), new Vector3(.29f, .15f, .3f), armor);
-            Part(t, "Guard visor", new Vector3(0f, .83f, .13f), new Vector3(.22f, .06f, .03f), accent, true);
-            Part(t, "Guard backpack", new Vector3(0f, .38f, -.21f), new Vector3(.32f, .34f, .16f), dark);
-            Part(t, "Guard radio", new Vector3(.12f, .58f, -.16f), new Vector3(.06f, .14f, .06f), armor);
-            Part(t, "Guard chest light", new Vector3(0f, .52f, .2f), new Vector3(.07f, .07f, .03f), accent, true);
-            Part(t, "Guard sidearm", new Vector3(.3f, .05f, .04f), new Vector3(.07f, .18f, .08f), dark);
+            Transform rig = Joint(root.transform, "Guard rig", Vector3.zero);
+            Part(rig, "Guard pelvis", new Vector3(0f, -.08f, 0f), new Vector3(.44f, .2f, .26f), uniform);
+            Part(rig, "Guard belt", new Vector3(0f, .03f, 0f), new Vector3(.48f, .08f, .29f), dark);
+            Part(rig, "Guard belt pouch", new Vector3(.2f, .01f, .13f), new Vector3(.12f, .12f, .08f), armor);
+            Part(rig, "Guard sidearm", new Vector3(.26f, -.12f, .04f), new Vector3(.07f, .18f, .08f), dark);
+
+            Transform[] hips = new Transform[2], knees = new Transform[2], arms = new Transform[2], elbows = new Transform[2];
+            Transform upper = Joint(rig, "Guard upper body", Vector3.zero);
+            for (int side = 0; side < 2; side++)
+            {
+                float x = side == 0 ? -1f : 1f;
+                string suffix = side == 0 ? " L" : " R";
+                hips[side] = Joint(rig, "Guard hip" + suffix, new Vector3(x * .12f, -.1f, 0f));
+                Part(hips[side], "Guard leg" + suffix, new Vector3(0f, -.23f, 0f), new Vector3(.17f, .47f, .2f), uniform);
+                knees[side] = Joint(hips[side], "Guard knee" + suffix, new Vector3(0f, -GuardGait.ThighLength, 0f));
+                Part(knees[side], "Guard shin" + suffix, new Vector3(0f, -.21f, 0f), new Vector3(.15f, .43f, .18f), uniform);
+                Part(knees[side], "Guard knee pad" + suffix, new Vector3(0f, -.03f, .1f), new Vector3(.16f, .18f, .04f), armor);
+                Part(knees[side], "Guard boot" + suffix, new Vector3(0f, -.42f, .05f), new Vector3(.19f, .12f, .3f), dark);
+
+                Part(upper, "Guard shoulder" + suffix, new Vector3(x * .34f, .6f, 0f), new Vector3(.2f, .16f, .3f), armor);
+                arms[side] = Joint(upper, "Guard shoulder joint" + suffix, new Vector3(x * .36f, .56f, 0f));
+                Part(arms[side], "Guard arm" + suffix, new Vector3(0f, -.15f, 0f), new Vector3(.13f, .3f, .15f), uniform);
+                elbows[side] = Joint(arms[side], "Guard elbow" + suffix, new Vector3(0f, -.29f, 0f));
+                Part(elbows[side], "Guard forearm" + suffix, new Vector3(0f, -.11f, 0f), new Vector3(.12f, .25f, .14f), uniform);
+                Part(elbows[side], "Guard glove" + suffix, new Vector3(0f, -.28f, 0f), new Vector3(.14f, .14f, .17f), dark);
+            }
+
+            Part(upper, "Guard torso", new Vector3(0f, .34f, 0f), new Vector3(.5f, .6f, .3f), uniform);
+            Part(upper, "Guard chest plate", new Vector3(0f, .46f, .03f), new Vector3(.54f, .32f, .3f), armor);
+            Part(upper, "Guard neck", new Vector3(0f, .68f, 0f), new Vector3(.14f, .08f, .14f), dark);
+            Part(upper, "Guard backpack", new Vector3(0f, .38f, -.21f), new Vector3(.32f, .34f, .16f), dark);
+            Part(upper, "Guard radio", new Vector3(.12f, .58f, -.16f), new Vector3(.06f, .14f, .06f), armor);
+            Part(upper, "Guard chest light", new Vector3(0f, .52f, .2f), new Vector3(.07f, .07f, .03f), accent, true);
+
+            Transform head = Joint(upper, "Guard head joint", new Vector3(0f, .7f, 0f));
+            Part(head, "Guard head", new Vector3(0f, .12f, 0f), new Vector3(.24f, .24f, .24f), new Color(.34f, .3f, .28f));
+            Part(head, "Guard helmet", new Vector3(0f, .22f, 0f), new Vector3(.29f, .15f, .3f), armor);
+            Part(head, "Guard visor", new Vector3(0f, .13f, .13f), new Vector3(.22f, .06f, .03f), accent, true);
+
+            root.AddComponent<GuardAnimator>().Configure(rig, upper, head, hips[0], knees[0], hips[1], knees[1],
+                arms[0], elbows[0], arms[1], elbows[1]);
         }
     }
 
@@ -409,6 +432,7 @@ namespace BlindProtocol.Core
             Vector3 destination = decision.ChooseDestination(agent, PatrolPath, patrolIndex);
             if (State == GuardState.Patrol && Time.time < pauseUntil) return;
             if (State == GuardState.Suspicious) return;
+            locomotion.Agent.speed = PrototypeGameManager.Instance.Difficulty.guardSpeed * GuardGait.SpeedFactor(State);
             bool reachable = locomotion.MoveTo(destination);
             if (!reachable && decision.HasVisualContact) locomotion.MoveTo(agent.transform.position);
             Vector3 planar = transform.position - destination;

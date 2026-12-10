@@ -39,7 +39,7 @@ namespace BlindProtocol.Core
         private void Update()
         {
             if (!Active) return;
-            float intensity = 4f + Mathf.PingPong(Time.time * 8f, 8f);
+            float intensity = 8f + Mathf.PingPong(Time.time * 18f, 18f);
             foreach (Light warningLight in warningLights) warningLight.intensity = intensity;
         }
 

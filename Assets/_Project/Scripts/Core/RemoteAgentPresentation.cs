@@ -16,7 +16,9 @@ namespace BlindProtocol.Core
         {
             targetPosition = position;
             targetRotation = Quaternion.Euler(0f, yaw, 0f);
-            if (initialized) return;
+            // A rematch or respawn is a jump, not movement to glide through walls.
+            if (initialized && (transform.position - targetPosition).sqrMagnitude < 16f) return;
+            positionVelocity = Vector3.zero;
             transform.SetPositionAndRotation(targetPosition, targetRotation);
             initialized = true;
         }

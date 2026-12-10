@@ -230,3 +230,14 @@ Two-computer checks still needed (both players on BUILD 10):
 2. Sprint near a guard: the guard should come to investigate.
 3. Raise a red alert: both screens show the same countdown; at zero both show MISSION FAILED.
 4. F10, language button: switch to Español and back. Restart the game and confirm the choice is kept.
+
+## 14. BUILD 12 checks: guards and darkness
+
+Run `Builds/BlindProtocol-Windows-20261210-Build12/BlindProtocol.exe` (menu stamp "BUILD 12").
+
+1. Watch a patrolling guard: legs and arms alternate, feet stay on the floor.
+2. Get spotted: the guard breaks into a faster, leaning run. Break line of sight: it slows and looks around.
+3. Toggle F in a corridor: objects should be clearly easier to see with the light on.
+4. Walk up to a wall: the beam should dim, not turn the wall white.
+5. Trigger red alert: red lamps pulse and the exit stays findable.
+6. Multiplayer (needs two machines): as a Field Agent client, guards should move smoothly.

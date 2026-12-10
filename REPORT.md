@@ -1,6 +1,26 @@
 # BLIND PROTOCOL — IMPLEMENTATION REPORT
 
-## Current: BUILD 10 sprint, 2026-12-10
+## Current: BUILD 12 — guard animation, flashlight and darkness (2026-12-10)
+
+**Guards** (`GuardVisual.Build`, new `GuardAnimator` / `GuardGait`): the cube figure now has hip, knee, shoulder, elbow and head joints. Stride follows the guard's real ground speed, the body is lowered until a sole touches the floor, and the head scans while suspicious, investigating or searching.
+
+**Gameplay change:** guards used one speed in every state. Chase and red alert keep the difficulty speed; patrol and return now use 55%, searching 70%, investigating 75%. Patrols are therefore easier to avoid than before.
+
+**Multiplayer:** clients glide guards between the 10 Hz snapshots (`RemoteAgentPresentation`, which now snaps jumps over 4 m). Messages and protocol version are unchanged.
+
+**Flashlight** (`AgentFlashlight`): range 28 m (was 18), peak intensity 160 (was 8), 62 degree cone with a 22 degree core, no shadows, dims near surfaces to avoid white-out. Guards still notice the beam at 18 m.
+
+**Darkness** (`M1LabBootstrap`): lower ambient and reflections, the scene's directional light nearly off, room lights 11 (was 40), concourse 6 (was 28), denser fog. Emissive trims, signs and screens are unchanged. Red-alert lamps are stronger (`RedAlertFeedback`).
+
+**Checks**
+- EditMode: 121/121 passed. PlayMode: 17 passed, 0 failed, 1 skipped (opt-in screenshot capture, run separately and passed).
+- Screenshots reviewed from Play Mode: light on/off, guard walking and running, exit door, red alert, Hacker camera feed.
+- Build: `Builds/BlindProtocol-Windows-20261210-Build12/BlindProtocol.exe`, 0 errors, 1 warning (Unity services project link).
+- Frame time on Intel UHD 770, p95: 10.5 ms at 1920x1080, 8.6 ms at 1600x900, 6.8 ms at 720p (60 FPS needs 16.7 ms). Automated run of about 40 s per resolution, not a played mission.
+
+**Not verified:** motion and lighting judged by a person while playing; two-machine multiplayer.
+
+## Previous: BUILD 10 sprint, 2026-12-10
 
 Fixed online sprinting, added remote sprint noise, a countdown banner and an English/Spanish option. EditMode 117/117, PlayMode 16 passed and 1 skipped, Windows build 0 errors and 1 warning (not launched). Online checks are loopback only. Details: `IMPLEMENTED_STATUS.md`, last section.
 

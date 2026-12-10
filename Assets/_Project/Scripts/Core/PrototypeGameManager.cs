@@ -439,7 +439,11 @@ namespace BlindProtocol.Core
                 remoteSnapshot = null;
                 HackerView = false;
                 Agent.enabled = true;
-                foreach (PrototypeGuard guard in Guards) { guard.enabled = true; guard.Locomotion.Agent.enabled = true; }
+                foreach (PrototypeGuard guard in Guards)
+                {
+                    if (guard.TryGetComponent(out RemoteAgentPresentation smoothing)) DestroyImmediate(smoothing);
+                    guard.enabled = true; guard.Locomotion.Agent.enabled = true;
+                }
                 RefreshInputOwnership();
                 return;
             }
@@ -1242,7 +1246,8 @@ namespace BlindProtocol.Core
                 if (guard == null) continue;
                 guard.enabled = false;
                 guard.Locomotion.Agent.enabled = false;
-                guard.transform.SetPositionAndRotation(state.Position, Quaternion.Euler(0, state.Yaw, 0));
+                if (!guard.TryGetComponent(out RemoteAgentPresentation smoothing)) smoothing = guard.gameObject.AddComponent<RemoteAgentPresentation>();
+                smoothing.SetSnapshot(state.Position, state.Yaw);
                 guard.ApplyRemoteState((GuardState)state.State);
             }
             ApplyRemoteAgentRepresentations(snapshot.Agents);

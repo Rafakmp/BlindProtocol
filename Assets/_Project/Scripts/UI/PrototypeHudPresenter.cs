@@ -1197,7 +1197,7 @@ namespace BlindProtocol.UI
 
     public static class VisualTheme
     {
-        public const string BuildStamp = "BUILD 10 // MP SPRINT + ES // 2026-12-10";
+        public const string BuildStamp = "BUILD 12 // GUARDS + DARK // 2026-12-10";
 
         public static readonly Color Background = Hex(0x071014);
         public static readonly Color Panel = Hex(0x101A20);

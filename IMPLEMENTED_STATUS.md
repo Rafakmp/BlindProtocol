@@ -335,3 +335,10 @@ Render settings changed for BP-10 (`PC_RPAsset`, `PC_Renderer`): shadow map 2048
 Sprint root causes: (1) each snapshot (10 per second) called `AgentController.SetInputBlocked(false)`, which zeroed velocity; (2) the host judged distance per message, so jitter-bunched sprint poses were rejected.
 
 Spanish: `UI/Localization.cs` translates at render time. Covered: main menu, play online, lobby, pause, settings, tutorial, F1 briefing, HUD, prompts, common event messages, success and failure screens. Still English: some network and LAN status lines, rare gameplay messages, key-rebinding names and messages, the two-console countdown text, map room names, camera IDs, 3D legacy signs. Anything missing from the table is shown in English.
+
+## Guard animation and darkness pass (BUILD 12, 2026-12-10)
+
+- Jointed procedural guard walk/search/run (`Core/GuardAnimator.cs`); state-based speeds (patrol 55%, search 70%, investigate 75%, chase 100%).
+- Client-side guard smoothing from host snapshots.
+- Flashlight 28 m, brighter and focused; guard detection of the beam stays at 18 m.
+- Darker laboratory; stronger red-alert lamps. Details and checks in `REPORT.md`.

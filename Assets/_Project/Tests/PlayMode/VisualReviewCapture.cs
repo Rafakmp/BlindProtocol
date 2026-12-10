@@ -112,6 +112,37 @@ namespace BlindProtocol.Tests
             Time.timeScale = 1f;
             yield return Capture("25-es-failure", 1280, 720);
             Localization.SetLanguage(GameLanguage.English);
+
+            manager.RestartShortMission();
+            BlindProtocol.Player.AgentFlashlight torch = manager.Agent.GetComponentInChildren<BlindProtocol.Player.AgentFlashlight>();
+            yield return new WaitForSecondsRealtime(1f);
+            Face(manager.Layout.AgentSpawn, 0f);
+            torch.SetState(true);
+            yield return Capture("30-dark-light-on", 1920, 1080);
+            torch.SetState(false);
+            yield return Capture("31-dark-light-off", 1920, 1080);
+            torch.SetState(true);
+
+            PrototypeGuard model = manager.Guards[0];
+            foreach (PrototypeGuard guard in manager.Guards) guard.enabled = false;
+            model.Locomotion.Agent.enabled = false;
+            Vector3 stage = manager.Layout.AgentSpawn;
+            foreach ((string shot, float speed) in new[] { ("32-guard-standing", 0f), ("33-guard-walking", 2.1f), ("34-guard-running", 3.8f) })
+            {
+                // Seen side on from 3.5 m, gliding past at the given speed.
+                Face(stage, 0f);
+                model.transform.SetPositionAndRotation(stage + new Vector3(-speed * .5f, 1f, 3.5f), Quaternion.Euler(0f, 90f, 0f));
+                float until = Time.time + .5f;
+                while (Time.time < until)
+                {
+                    model.transform.position += Vector3.right * (speed * Time.deltaTime);
+                    yield return null;
+                }
+                yield return Capture(shot, 1280, 720, () => model.transform.position += Vector3.right * (speed * Time.deltaTime));
+            }
+            manager.ToggleHackerView();
+            yield return Capture("35-hacker-camera-dark", 1280, 720);
+            manager.ToggleHackerView();
         }
 
         private void Face(Vector3 position, float yaw)
@@ -143,7 +174,7 @@ namespace BlindProtocol.Tests
             manager.DeliverChemical();
         }
 
-        private IEnumerator Capture(string name, int width, int height)
+        private IEnumerator Capture(string name, int width, int height, Action everyFrame = null)
         {
             Camera camera = manager.Agent.GetComponentInChildren<Camera>(true);
             RenderTexture target = new(width, height, 24);
@@ -159,7 +190,8 @@ namespace BlindProtocol.Tests
             }
 
             // Long enough for the HUD's ten-per-second refresh and the layout rebuild.
-            yield return new WaitForSecondsRealtime(.4f);
+            float ready = Time.realtimeSinceStartup + .4f;
+            while (Time.realtimeSinceStartup < ready) { everyFrame?.Invoke(); yield return null; }
             Canvas.ForceUpdateCanvases();
             RenderPipeline.StandardRequest request = new() { destination = target };
             RenderPipeline.SubmitRenderRequest(camera, request);

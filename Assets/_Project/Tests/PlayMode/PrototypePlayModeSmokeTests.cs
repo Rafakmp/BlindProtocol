@@ -38,6 +38,29 @@ namespace BlindProtocol.Tests
             Object.DestroyImmediate(actor);
         }
 
+        [UnityTest]
+        public IEnumerator PatrollingGuardSwingsItsLegsWithBothSolesNearTheFloor()
+        {
+            yield return UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("SampleScene");
+            M1LabBootstrap.SuppressMainMenu = true;
+            M1LabBootstrap.EnsureBuilt();
+            PrototypeGameManager manager = Object.FindAnyObjectByType<PrototypeGameManager>();
+            PrototypeGuard guard = manager.Guards[0];
+            Transform hip = guard.transform.Find("Guard rig/Guard hip L");
+            float widest = 0f, lowestSole = float.PositiveInfinity;
+            float until = Time.time + 4f;
+            while (Time.time < until)
+            {
+                yield return null;
+                widest = Mathf.Max(widest, Quaternion.Angle(hip.localRotation, Quaternion.identity));
+            }
+            foreach (Renderer part in guard.GetComponentsInChildren<Renderer>())
+                if (part.name.StartsWith("Guard boot")) lowestSole = Mathf.Min(lowestSole, part.bounds.min.y);
+            Assert.That(widest, Is.GreaterThan(12f), "The legs did not move on patrol.");
+            Assert.That(lowestSole, Is.InRange(-.12f, .16f), "The guard floats above or sinks into the floor.");
+            Assert.That(guard.Locomotion.Agent.speed, Is.EqualTo(manager.Difficulty.guardSpeed * .55f).Within(.01f));
+        }
+
         [SetUp]
         public void RouteInputToTheGame()
         {

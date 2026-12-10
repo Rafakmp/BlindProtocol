@@ -342,3 +342,7 @@ Spanish: `UI/Localization.cs` translates at render time. Covered: main menu, pla
 - Client-side guard smoothing from host snapshots.
 - Flashlight 28 m, brighter and focused; guard detection of the beam stays at 18 m.
 - Darker laboratory; stronger red-alert lamps. Details and checks in `REPORT.md`.
+
+## Visual polish (BUILD 13, 2026-12-10)
+
+- Purpose-based furniture and props in all six rooms, textured floors, walls and ceiling, UI chrome. Visual only; details in `REPORT.md`.

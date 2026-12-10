@@ -70,6 +70,10 @@ namespace BlindProtocol.Core
             Dictionary<Color, Material> materials = new();
             decorMaterials.Clear();
             decorCache.Clear();
+            List<Material> finishes = new();
+            LaboratoryFurnishing.Reset(finishes);
+            GameObject furnishing = new("Laboratory Furnishing");
+            furnishing.transform.SetParent(root.transform);
             foreach (LaboratoryBlockDefinition block in layout.Blocks)
             {
                 GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -86,6 +90,11 @@ namespace BlindProtocol.Core
                     materials.Add(block.Color, material);
                 }
                 go.GetComponent<Renderer>().sharedMaterial = material;
+                LaboratoryFurnishing.Surface(go, block.Name, block.Size, block.Color);
+                if (block.Name.EndsWith("cover island"))
+                    foreach (LaboratoryRoomDefinition owner in layout.Rooms)
+                        if (block.Name.StartsWith(owner.Name))
+                            LaboratoryFurnishing.FinishIsland(furnishing.transform, owner, block.Position, block.Size);
                 if (!block.Navigation)
                 {
                     NavMeshModifier modifier = go.AddComponent<NavMeshModifier>();
@@ -113,6 +122,7 @@ namespace BlindProtocol.Core
                 CreateDecorBox(root.transform, room.Name + " lamp housing", room.Center + new Vector3(0,4.15f,0), new Vector3(1.9f,.12f,1.1f), new Color(.08f,.1f,.12f), false);
                 CreateDecorBox(root.transform, room.Name + " lamp lens", room.Center + new Vector3(0,4.08f,0), new Vector3(1.7f,.03f,0.95f), Color.Lerp(Color.white,room.Accent,.35f), true);
                 DressRoom(root.transform, room, materials);
+                LaboratoryFurnishing.FurnishRoom(furnishing.transform, room);
                 GameObject sign = new(room.Name, typeof(TextMeshPro));
                 sign.transform.SetParent(root.transform);
                 sign.transform.position = room.Center + new Vector3(0,3.5f,room.Center.z > 0 ? -11.25f : 11.25f);
@@ -138,6 +148,9 @@ namespace BlindProtocol.Core
             CreateDoorTrim(root.transform, layout);
             List<Material> allMaterials = new(materials.Values);
             allMaterials.AddRange(decorMaterials);
+            allMaterials.AddRange(finishes);
+            // Hundreds of small static parts: batch them to keep draw calls low.
+            StaticBatchingUtility.Combine(furnishing);
             root.AddComponent<GeneratedLabResources>().Materials = allMaterials.ToArray();
         }
 
@@ -229,7 +242,12 @@ namespace BlindProtocol.Core
             }
             // Floor inlay identifies the room without covering the walkable surface collider.
             CreateDecorBox(root, room.Name + " floor inlay", room.Center + new Vector3(0, .045f, 0), new Vector3(7.2f, .02f, 4.6f), panelDark, false);
-            CreateDecorBox(root, room.Name + " inlay edge", room.Center + new Vector3(0, .05f, 0), new Vector3(7.4f, .015f, 4.8f), room.Accent, true);
+            // A thin outline: a solid slab here glared like a light panel and hid the inlay.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                CreateDecorBox(root, room.Name + " inlay edge", room.Center + new Vector3(side * 3.65f, .052f, 0), new Vector3(.08f, .012f, 4.68f), room.Accent, true);
+                CreateDecorBox(root, room.Name + " inlay edge", room.Center + new Vector3(0, .052f, side * 2.34f), new Vector3(7.38f, .012f, .08f), room.Accent, true);
+            }
 
             DressRoomIdentity(root, room, graphite, steel, trim);
             CreatePropCluster(root, room.Center + new Vector3(-8.6f, 0f, 8.2f), room.Name + " barrels", "SourcePacks/Quaternius/Modular SciFi MegaKit[Standard]/FBX/Props/Prop_Barrel_Large", 3);
@@ -352,7 +370,7 @@ namespace BlindProtocol.Core
             if (emissive)
             {
                 material.EnableKeyword("_EMISSION");
-                material.SetColor("_EmissionColor", color * .55f);
+                material.SetColor("_EmissionColor", color * .3f);
             }
             decorCache[(color, emissive)] = material;
             decorMaterials.Add(material);

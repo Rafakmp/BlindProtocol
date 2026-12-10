@@ -241,3 +241,11 @@ Run `Builds/BlindProtocol-Windows-20261210-Build12/BlindProtocol.exe` (menu stam
 4. Walk up to a wall: the beam should dim, not turn the wall white.
 5. Trigger red alert: red lamps pulse and the exit stays findable.
 6. Multiplayer (needs two machines): as a Field Agent client, guards should move smoothly.
+
+## 15. BUILD 13 checks: visuals
+
+Run `Builds/BlindProtocol-Windows-Visual-Final/BlindProtocol.exe` (menu stamp "BUILD 13").
+
+1. Walk all six rooms with the flashlight: furniture should match each room's purpose and leave mission objects reachable.
+2. Check floor and wall textures for stretching or shimmer while moving.
+3. Open the menu, settings, Hacker view and pause in English and Spanish: no clipped or overlapping text.

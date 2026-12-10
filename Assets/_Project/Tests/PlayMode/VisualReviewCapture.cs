@@ -143,6 +143,15 @@ namespace BlindProtocol.Tests
             manager.ToggleHackerView();
             yield return Capture("35-hacker-camera-dark", 1280, 720);
             manager.ToggleHackerView();
+            model.transform.position = new Vector3(0f, 1f, 60f);
+            for (int index = 0; index < manager.Layout.Rooms.Count; index++)
+            {
+                Vector3 centre = manager.Layout.Rooms[index].Center;
+                Face(centre + new Vector3(1.5f, .05f, -8.5f), -48f);
+                yield return Capture($"4{index}-room-west", 1280, 720);
+                Face(centre + new Vector3(-1.5f, .05f, 8.5f), 132f);
+                yield return Capture($"5{index}-room-east", 1280, 720);
+            }
         }
 
         private void Face(Vector3 position, float yaw)

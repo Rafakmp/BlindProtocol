@@ -1,6 +1,19 @@
 # BLIND PROTOCOL — IMPLEMENTATION REPORT
 
-## Current: BUILD 12 — guard animation, flashlight and darkness (2026-12-10)
+## Current: BUILD 13 — visual polish (2026-12-10)
+
+Visual only: no change to gameplay, guard AI, movement, networking or mission logic.
+
+- **Rooms** (`LaboratoryFurnishing.FurnishRoom` / `FinishIsland`, called from `M1LabBootstrap.CreateLab`): six wall bays in each of the six rooms, furnished by purpose, finished cover islands, ceiling ducts and vents, doorway hazard stripes. Props are built from primitives, have no colliders and are static-batched.
+- **Surfaces:** four CC0 ambientCG texture sets with UVs in metres (`LaboratoryFurnishing.Surface`).
+- **Fix:** the floor "inlay edge" was a solid glowing slab over each room centre; it is now an outline. Glow strips are dimmer.
+- **UI** (`VisualTheme`): menu backdrop grid and framed cards, accent bars on buttons, corner brackets, shorter objective panel.
+- **Checks:** EditMode 121/121; PlayMode 17 passed, 1 skipped (screenshot capture, run separately); screenshots reviewed.
+- **Build:** `Builds/BlindProtocol-Windows-Visual-Final/BlindProtocol.exe`, 0 errors, 1 warning (Unity services project link), launched at three resolutions with no errors or exceptions.
+- **Frame time, Intel UHD 770, p95:** 12.8 ms at 1080p (was 10.5), 10.5 ms at 900p, 8.3 ms at 720p. Automated runs, not a played mission.
+- **Remaining:** props are blocky primitives, not modelled assets; having no colliders, the player can walk into them; they are dim without the flashlight; doors and character models are unchanged. The Kenney Furniture Kit was not imported (no direct download link found).
+
+## Previous: BUILD 12 — guard animation, flashlight and darkness (2026-12-10)
 
 **Guards** (`GuardVisual.Build`, new `GuardAnimator` / `GuardGait`): the cube figure now has hip, knee, shoulder, elbow and head joints. Stride follows the guard's real ground speed, the body is lowered until a sole touches the floor, and the head scans while suspicious, investigating or searching.
 

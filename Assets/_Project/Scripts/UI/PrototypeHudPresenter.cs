@@ -236,7 +236,7 @@ namespace BlindProtocol.UI
                 new Vector2(14f, 2f), new Vector2(-10f, -45f)).text = "FIELD AGENT // TACTICAL FEED";
 
             GameObject objectives = CreatePanel("ObjectivePanel", FieldPanel.transform, VisualTheme.WithAlpha(VisualTheme.Panel, .88f),
-                new Vector2(.016f, .655f), new Vector2(.285f, .912f), Vector2.zero, Vector2.zero);
+                new Vector2(.016f, .715f), new Vector2(.285f, .912f), Vector2.zero, Vector2.zero);
             CreateText("ObjectiveHeading", objectives.transform, VisualTheme.LabelSize, TextAlignmentOptions.TopLeft, Vector2.zero, Vector2.one,
                 new Vector2(14f, -34f), new Vector2(-12f, -10f)).text = "MISSION OBJECTIVES";
             objectives.transform.Find("ObjectiveHeading").GetComponent<TextMeshProUGUI>().color = VisualTheme.Cyan;
@@ -1197,7 +1197,7 @@ namespace BlindProtocol.UI
 
     public static class VisualTheme
     {
-        public const string BuildStamp = "BUILD 12 // GUARDS + DARK // 2026-12-10";
+        public const string BuildStamp = "BUILD 13 // 2026-12-10";
 
         public static readonly Color Background = Hex(0x071014);
         public static readonly Color Panel = Hex(0x101A20);
@@ -1243,7 +1243,11 @@ namespace BlindProtocol.UI
             Image image = panel.GetComponent<Image>();
             image.color = fill;
             image.raycastTarget = fill.a > .9f;
-            if (border) AddBorder(panel.transform, WithAlpha(Line, .9f));
+            if (border)
+            {
+                AddBorder(panel.transform, WithAlpha(Line, .9f));
+                AddBrackets(panel.transform, WithAlpha(Cyan, .55f));
+            }
             return panel;
         }
 
@@ -1255,10 +1259,61 @@ namespace BlindProtocol.UI
             AddEdge(parent, "BorderRight", new Vector2(1f, 0f), new Vector2(1f, 1f), 1f, color);
         }
 
+        // Corner brackets mark a panel as part of the tactical system.
+        public static void AddBrackets(Transform parent, Color color)
+        {
+            Strip(parent, "BracketTopA", new Vector2(0f, 1f), new Vector2(22f, 3f), color);
+            Strip(parent, "BracketTopB", new Vector2(0f, 1f), new Vector2(3f, 22f), color);
+            Strip(parent, "BracketLowA", new Vector2(1f, 0f), new Vector2(22f, 3f), color);
+            Strip(parent, "BracketLowB", new Vector2(1f, 0f), new Vector2(3f, 22f), color);
+        }
+
+        // A faint drafting grid and two signal rails behind the full-screen menus.
+        public static void AddBackdropGrid(Transform backdrop)
+        {
+            Color line = WithAlpha(Cyan, .05f);
+            for (int column = 1; column < 16; column++)
+                Stretch(backdrop, new Vector2(column / 16f, 0f), new Vector2(column / 16f, 1f), new Vector2(1f, 0f), line);
+            for (int row = 1; row < 9; row++)
+                Stretch(backdrop, new Vector2(0f, row / 9f), new Vector2(1f, row / 9f), new Vector2(0f, 1f), line);
+            Stretch(backdrop, new Vector2(.04f, .93f), new Vector2(.96f, .93f), new Vector2(0f, 2f), WithAlpha(Cyan, .45f));
+            Stretch(backdrop, new Vector2(.04f, .07f), new Vector2(.96f, .07f), new Vector2(0f, 2f), WithAlpha(Cyan, .45f));
+            Stretch(backdrop, new Vector2(.04f, .93f), new Vector2(.16f, .93f), new Vector2(0f, 8f), Cyan);
+            Stretch(backdrop, new Vector2(.84f, .07f), new Vector2(.96f, .07f), new Vector2(0f, 8f), Cyan);
+        }
+
+        private static Image Decoration(Transform parent, string name, Color color)
+        {
+            GameObject piece = new(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
+            piece.transform.SetParent(parent, false);
+            piece.GetComponent<LayoutElement>().ignoreLayout = true;
+            Image image = piece.GetComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private static void Strip(Transform parent, string name, Vector2 corner, Vector2 size, Color color)
+        {
+            RectTransform rect = Decoration(parent, name, color).rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = corner;
+            rect.sizeDelta = size;
+        }
+
+        private static void Stretch(Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 size, Color color)
+        {
+            RectTransform rect = Decoration(parent, "Rail", color).rectTransform;
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.sizeDelta = size;
+            rect.anchoredPosition = Vector2.zero;
+        }
+
         private static void AddEdge(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, float thickness, Color color)
         {
-            GameObject edge = new(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            GameObject edge = new(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
             edge.transform.SetParent(parent, false);
+            edge.GetComponent<LayoutElement>().ignoreLayout = true;
             RectTransform rect = edge.GetComponent<RectTransform>();
             rect.anchorMin = anchorMin;
             rect.anchorMax = anchorMax;
@@ -1308,6 +1363,15 @@ namespace BlindProtocol.UI
             // Flat buttons on every screen; hover and press brighten instead of fading out.
             image.sprite = null;
             image.color = primary ? WithAlpha(Cyan, .22f) : PanelRaised;
+            if (button.transform.Find("Accent") == null)
+            {
+                RectTransform bar = Decoration(button.transform, "Accent", WithAlpha(Cyan, .85f)).rectTransform;
+                bar.anchorMin = Vector2.zero;
+                bar.anchorMax = new Vector2(0f, 1f);
+                bar.pivot = new Vector2(0f, .5f);
+                bar.sizeDelta = new Vector2(4f, 0f);
+                bar.anchoredPosition = Vector2.zero;
+            }
             ColorBlock colors = button.colors;
             colors.normalColor = new Color(.5f, .5f, .5f, 1f);
             colors.highlightedColor = new Color(.8f, 1f, 1.05f, 1f);

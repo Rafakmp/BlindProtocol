@@ -185,10 +185,11 @@ namespace BlindProtocol.UI
             backdropRect.anchorMax = Vector2.one;
             backdropRect.offsetMin = backdropRect.offsetMax = Vector2.zero;
             backdrop.GetComponent<Image>().color = new Color(.012f, .028f, .04f, .99f);
+            VisualTheme.AddBackdropGrid(backdrop.transform);
 
             rootView = CreatePanel("Main Menu", new Vector2(760, 0), font);
             CreateText(rootView, "BLIND PROTOCOL", 64, 86, font, new Color(.35f, .9f, 1f), TextAlignmentOptions.Center);
-            CreateText(rootView, "Asymmetric cooperative stealth // one Hacker, one to three Field Agents", 22, 46, font, new Color(.72f, .82f, .88f), TextAlignmentOptions.Center);
+            CreateText(rootView, "Asymmetric cooperative stealth // one Hacker, one to three Field Agents", 19, 46, font, new Color(.72f, .82f, .88f), TextAlignmentOptions.Center);
             firstButton = CreateButton(rootView, "PLAY ONLINE", OpenOnline, font);
             CreateButton(rootView, "HOW TO PLAY", OpenHelp, font);
             CreateButton(rootView, "TUTORIAL (2-3 MINUTES)", StartTutorial, font);
@@ -234,6 +235,8 @@ namespace BlindProtocol.UI
             layout.childForceExpandHeight = false;
             layout.childAlignment = TextAnchor.MiddleCenter;
             panel.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            VisualTheme.AddBorder(panel.transform, VisualTheme.WithAlpha(VisualTheme.Line, .9f));
+            VisualTheme.AddBrackets(panel.transform, VisualTheme.Cyan);
             return panel;
         }
 

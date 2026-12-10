@@ -10,6 +10,15 @@ Download date: 2026-12-03. All imported assets below are CC0 1.0. Original archi
 | [Kenney Crosshair Pack](https://kenney.nl/assets/crosshair-pack) | `crosshair-001.png` (Light) | Field Agent HUD crosshair | Loaded as raw texture |
 | [Kenney Sci-Fi Sounds](https://kenney.nl/assets/sci-fi-sounds) | 73 OGG clips; `doorOpen_000.ogg`, `doorClose_000.ogg` selected | Door open/close feedback; other clips available for reviewed future hooks | Clips wired through the existing door toggle; subjective audio balance still needs manual listening |
 
+Added 2026-12-10, CC0 1.0, from [ambientCG](https://ambientcg.com) (license: https://docs.ambientcg.com/license/). Only the 1K colour and OpenGL normal maps are in `Assets/_Project/Art/Textures/ambientCG/`; the original archives are not stored in the repository.
+
+| Texture | Source | Use |
+|---|---|---|
+| Tiles107 | https://ambientcg.com/a/Tiles107 | Room floors |
+| MetalPlates006 | https://ambientcg.com/a/MetalPlates006 | Concourse floor |
+| Concrete034 | https://ambientcg.com/a/Concrete034 | Walls and ceiling |
+| Metal032 | https://ambientcg.com/a/Metal032 | Cover islands and metal props |
+
 Runtime assets live in `Assets/_Project/Art/Resources/BlindProtocol/` and load only when requested by resource path. The resource loader resolves model paths relative to `BlindProtocol/SourcePacks/...`; this was corrected during final integration. Door and interactable art stays under the existing gameplay roots; IDs, colliders, door logic, map data and network ownership remain the existing systems. No UPM dependencies were added.
 
 ## Deliberately not used

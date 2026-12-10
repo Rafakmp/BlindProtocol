@@ -179,3 +179,15 @@ Change: `Tools/Clear-LibraryCache.ps1` also deletes `Library/Bee` and keeps `Lib
 Verified: `dotnet build` for `BlindProtocol.Runtime.csproj`, `BlindProtocol.PlayModeTests.csproj` and `BlindProtocol.EditModeTests.csproj` gave 0 warnings and 0 errors (`Compilación correcta. 0 Advertencia(s) 0 Errores`, 2026-12-09 23:59). `D:` has 661 GB free, so disk space is not the cause.
 
 Not verified: `Library/Bee` was not deleted and no build was retried, because the Editor is open (PID 16720) and holds the project. The user must close the Editor first.
+
+## Online impact of BP-04 / BP-05 (2026-12-10)
+
+`GameplaySnapshot` (sent as JSON through the existing NGO writer in `MultiplayerSessionController`) gained three fields: `EscapeRemaining`, `MissionFailed` and `FailureReason`. They are additive for `JsonUtility`; both peers must run the same build.
+
+The red-alert countdown and the failure decision run only under `PrototypeGameManager.SimulationAuthority` (the host). Clients display the synchronized remaining time and the failure from the snapshot and never call `EscapeState.Expire`. The failure screen's restart button is disabled online and shows `HOST RESTARTS THE ONLINE MATCH`; the return-to-menu button uses the existing `MainMenuPresenter.ShowMenu` path. Extraction still requires the Agent on the Dispatch pad, and the existing two-Agent `/` session checks in `TryCompleteEscape` are unchanged.
+
+Not verified online: the synchronized countdown and the host-only failure were not tested with two machines.
+
+## Online UI styling, BP-08 (2026-12-10)
+
+The main menu, the room create/join screen, the lobby and the pause/settings overlay now take their colours from the shared `VisualTheme` through `VisualThemeBinder`, which is added to each existing canvas. No online code, room-code parsing, Relay call, ready/start rule, role assignment or session cleanup was changed. The walker only writes colours on near-neutral elements, so status and error colours in the lobby keep their meaning. The online flow itself was not retested with two machines.

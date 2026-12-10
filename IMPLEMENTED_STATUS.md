@@ -253,3 +253,36 @@ Changed: `Tools/Clear-LibraryCache.ps1` also deletes `Library/Bee`, which forces
 Verified: `dotnet build` of `BlindProtocol.Runtime.csproj`, `BlindProtocol.PlayModeTests.csproj` and `BlindProtocol.EditModeTests.csproj` gave 0 warnings and 0 errors (last run 2026-12-09 23:59, output `Compilación correcta. 0 Advertencia(s) 0 Errores`). Disk space is not the cause: `D:` has 661 GB free.
 
 Not verified: the cache was not cleared, because the Editor is open (PID 16720). No reimport and no Windows build were observed.
+
+## BP-01 through BP-06 completed (2026-12-10)
+
+Status: BP-01, BP-02 and BP-03 were already in the source and were preserved with two small gaps closed. BP-04 and BP-05 are now implemented in the existing `EscapeState` / `PrototypeGameManager` / `PrototypeHudPresenter` owners. BP-06 is implemented in the existing `GuardStateModel`.
+
+Changed methods:
+- `EscapeState`: `CountdownSeconds`, `StartedAt`, `RemainingSeconds`, `Expire`, `Failed`, `FailureReason`, `Begin`, `TryComplete`, `Reset`.
+- `PrototypeGameManager`: `MissionFailed`, `FailureReason`, `EscapeRemainingSeconds`, `ExtractionRadius`, `AgentAtExtraction`, `HandleMissionFailure`, `TryCompleteEscape`, `Update`, `CaptureGameplaySnapshot`.
+- `PrototypeWorldComponents`: `GuardState` enum, `PrototypeExtraction.Available/Prompt/Update`.
+- `GuardAI`: `GuardStateModel` search/return states, `SearchPoint`, `GuardDecision.ChooseDestination`, `PrototypeGuard.Update`.
+- `PrototypeHudPresenter`: `BuildFailurePanel`, `RefreshFailure`, countdown lines, guard colour.
+- `TutorialOverlay.Update`: stops on mission failure.
+- `GameplaySnapshot`: `EscapeRemaining`, `MissionFailed`, `FailureReason`.
+
+Tests: 90 EditMode tests, 89 passed on the first run; the single failure was a wrong suspicion value in a new test, fixed, and the guard fixture then passed 8/8. PlayMode smoke fixture: 10/12; the two failures are the pre-existing synthesized-input tests.
+
+Build: `Builds/BlindProtocol-Windows-20261210-BP06/`, Succeeded, 0 errors, 1 warning.
+
+Not verified: the countdown, the failure screen, the extraction pad tint and guard search behaviour were not observed in a running player. No two-machine online test.
+
+Still open at that time: BP-07 to BP-11.
+
+## BP-07, BP-08 and BP-09 completed (2026-12-10, later)
+
+BP-07: the Hacker map labels were rebuilt on one shared projection. New `MapProjection` in `MissionInteractionRules.cs` (`Normalize`, `Fit`, `ToMap`, `LabelRect`); `HackerMapGraphic.MapRect`; `PrototypeHudPresenter.BuildMapLabels`/`RefreshMapLabels` place a plate and no-wrap TMP name per room from the same rect the geometry uses, clamp them inside the map and re-fit them on every refresh. The `AspectRatioFitter` was removed. Legend rebuilt with 10 symbols. Three EditMode layout tests added.
+
+BP-08: new `VisualTheme.ApplyTo(GameObject)` retints only near-neutral colours and styles buttons and text; new `VisualThemeBinder` applies it once after a screen is built. Bindings added to `MainMenuPresenter`, `MultiplayerMenuPresenter`, `PauseMenuPresenter`, `Phase5SettingsOverlay` and `TutorialOverlay`. No layout, handler, focus or session code changed.
+
+BP-09: `M1LabBootstrap.DressRoom` now builds panelled walls, ribs, conduits, portal cladding, ceiling beams, floor inlays and lamp fixtures, and `DressRoomIdentity` furnishes each room by function. Doors are procedural at real doorway size with a state lamp (`PrototypeDoor`). Workstations, containers, cameras, extraction and biometric consoles are procedural (`PrototypeGameManager.BuildWorkstation`, `CreatePart`). Guards are humanoids built by `GuardVisual` (26 primitives); the capsule collider, root, NavMeshAgent and all AI/network fields are unchanged. Ambient and light values raised; fixtures visible; still no real-time shadows.
+
+Validation: full EditMode suite 93/93 passed. PlayMode fixture 10/12, the same two pre-existing synthesized-input tests fail. Build `Builds/BlindProtocol-Windows-20261210-BP09/`, Succeeded, 0 errors, 1 warning.
+
+Not verified: no visual inspection in a running player, no frame-time measurement, no two-machine online test. BP-10 and BP-11 remain open.

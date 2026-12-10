@@ -102,6 +102,7 @@ namespace BlindProtocol.UI
                 buttonSprite = Sprite.Create(buttonTexture, new Rect(0, 0, buttonTexture.width, buttonTexture.height),
                     new Vector2(.5f, .5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(18f, 14f, 18f, 14f));
             GameObject canvasObject = new("Multiplayer UI", typeof(RectTransform), typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler), typeof(UnityEngine.UI.GraphicRaycaster));
+            canvasObject.AddComponent<VisualThemeBinder>();
             canvasObject.transform.SetParent(transform, false);
             Canvas canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;

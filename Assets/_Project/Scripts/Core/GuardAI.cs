@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BlindProtocol.Player;
 using UnityEngine;
 using UnityEngine.AI;
@@ -10,6 +11,12 @@ namespace BlindProtocol.Core
 
     public sealed class GuardStateModel
     {
+        // BP-06: bounded search around the last known position, then a return to the patrol route.
+        public const float SearchSeconds = 12f;
+        public const float ReturnSeconds = 3f;
+        public const float SearchRadius = 3.5f;
+        public const int SearchPointCount = 4;
+
         public GuardState State { get; private set; } = GuardState.Patrol;
         public float Suspicion { get; private set; }
         public Vector3 LastKnownPosition { get; private set; }
@@ -23,20 +30,24 @@ namespace BlindProtocol.Core
         public void ObserveSight(Vector3 position, float deltaTime)
         {
             Observe(position, GuardPerceptionSource.Sight, 65f * Math.Max(0f, deltaTime));
-            if (Suspicion >= 55f && State != GuardState.RedAlert) SetState(GuardState.Chasing);
+            if (State == GuardState.RedAlert) return;
+            if (Suspicion >= 55f) SetState(GuardState.Chasing);
         }
 
         public void ObserveFlashlight(Vector3 position, float deltaTime)
         {
             Observe(position, GuardPerceptionSource.Flashlight, 38f * Math.Max(0f, deltaTime));
-            if (Suspicion >= 35f && State != GuardState.RedAlert) SetState(GuardState.Investigating);
-            if (Suspicion >= 80f && State != GuardState.RedAlert) SetState(GuardState.Chasing);
+            // Never downgrade an active pursuit because the flashlight is still on.
+            if (State == GuardState.RedAlert || State == GuardState.Chasing) return;
+            if (Suspicion >= 80f) SetState(GuardState.Chasing);
+            else if (Suspicion >= 35f) SetState(GuardState.Investigating);
         }
 
         public void HearNoise(Vector3 position, float strength)
         {
             Observe(position, GuardPerceptionSource.Noise, Math.Clamp(strength, 0f, 1f) * 45f);
-            if (State != GuardState.Chasing && State != GuardState.RedAlert) SetState(GuardState.Investigating);
+            if (State == GuardState.Chasing || State == GuardState.RedAlert || State == GuardState.Searching) return;
+            SetState(GuardState.Investigating);
         }
 
         public void TickWithoutContact(float deltaTime)
@@ -44,12 +55,32 @@ namespace BlindProtocol.Core
             if (State == GuardState.RedAlert || deltaTime <= 0f) return;
             timeWithoutContact += deltaTime;
             Suspicion = Math.Max(0f, Suspicion - deltaTime * 5f);
-            if (State == GuardState.Chasing && timeWithoutContact >= 2f) SetState(GuardState.Investigating);
-            if ((State == GuardState.Investigating || State == GuardState.Suspicious) && timeWithoutContact >= 7f)
+            switch (State)
             {
-                HasLastKnownPosition = false;
-                SetState(GuardState.Patrol);
+                case GuardState.Chasing:
+                    if (timeWithoutContact >= 2f) SetState(GuardState.Searching);
+                    break;
+                case GuardState.Investigating:
+                    if (timeWithoutContact >= 7f) SetState(GuardState.Searching);
+                    break;
+                case GuardState.Suspicious:
+                    // Low suspicion never sends a guard into a room; it resumes the route.
+                    if (timeWithoutContact >= 7f) { HasLastKnownPosition = false; SetState(GuardState.Patrol); }
+                    break;
+                case GuardState.Searching:
+                    if (timeWithoutContact >= SearchSeconds) SetState(GuardState.ReturningToPatrol);
+                    break;
+                case GuardState.ReturningToPatrol:
+                    if (timeWithoutContact >= ReturnSeconds) { HasLastKnownPosition = false; SetState(GuardState.Patrol); }
+                    break;
             }
+        }
+
+        // Four inspection points around the last known position, used in order.
+        public Vector3 SearchPoint(int index)
+        {
+            float angle = (index % SearchPointCount) * (360f / SearchPointCount) + 45f;
+            return LastKnownPosition + Quaternion.Euler(0f, angle, 0f) * Vector3.forward * SearchRadius;
         }
 
         public void ActivateRedAlert() => SetState(GuardState.RedAlert);
@@ -70,6 +101,9 @@ namespace BlindProtocol.Core
         {
             if (State == state) return;
             State = state;
+            // Each phase times itself, so no transition inherits the previous timer.
+            timeWithoutContact = 0f;
+            if (state == GuardState.Patrol) Suspicion = 0f;
             StateChanged?.Invoke(state);
         }
     }
@@ -112,7 +146,13 @@ namespace BlindProtocol.Core
     {
         public GuardRole Role { get; private set; }
         public GuardStateModel Model { get; private set; } = new();
-        public void ResetDecision() { Model = new GuardStateModel(); HasVisualContact = false; hasEscapeTarget = false; }
+        public int SearchStep { get; private set; }
+        public void AdvanceSearch() => SearchStep = (SearchStep + 1) % GuardStateModel.SearchPointCount;
+        public void ResetSearch() => SearchStep = 0;
+        public void ResetDecision()
+        {
+            Model = new GuardStateModel(); HasVisualContact = false; hasEscapeTarget = false; SearchStep = 0;
+        }
         public bool HasVisualContact { get; set; }
         private Vector3 escapeTarget;
         private bool hasEscapeTarget;
@@ -137,6 +177,10 @@ namespace BlindProtocol.Core
                 };
             }
 
+            if (Model.State == GuardState.Searching && Model.HasLastKnownPosition) return Model.SearchPoint(SearchStep);
+            if (Model.State == GuardState.ReturningToPatrol) return ClosestWaypoint(transform.position, patrolPath);
+            // A suspicious guard holds position and looks; it does not walk into a room on low suspicion.
+            if (Model.State == GuardState.Suspicious) return transform.position;
             if (Model.HasLastKnownPosition && Model.State != GuardState.Patrol) return Model.LastKnownPosition;
             return patrolPath[patrolIndex % patrolPath.Length];
         }
@@ -190,6 +234,75 @@ namespace BlindProtocol.Core
         }
     }
 
+    // BP-09 (user-authorized visual exception): a low-poly humanoid guard built from primitives.
+    // The capsule root, its collider, the NavMeshAgent and every AI field stay untouched.
+    public static class GuardVisual
+    {
+        private static readonly Dictionary<(Color, bool), Material> materials = new();
+
+        private static Material Material(Color color, bool emissive)
+        {
+            if (materials.TryGetValue((color, emissive), out Material cached)) return cached;
+            Material material = new(Shader.Find("Universal Render Pipeline/Lit")) { color = color };
+            material.SetFloat("_Smoothness", .3f);
+            if (emissive)
+            {
+                material.EnableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor", color * 1.4f);
+            }
+            materials[(color, emissive)] = material;
+            return material;
+        }
+
+        private static void Part(Transform root, string name, Vector3 localPosition, Vector3 size, Color color, bool emissive = false)
+        {
+            GameObject part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            part.name = name;
+            part.transform.SetParent(root, false);
+            part.transform.localPosition = localPosition;
+            part.transform.localRotation = Quaternion.identity;
+            part.transform.localScale = size;
+            UnityEngine.Object.Destroy(part.GetComponent<Collider>());
+            part.GetComponent<Renderer>().sharedMaterial = Material(color, emissive);
+        }
+
+        public static void Build(GameObject root, Color accent)
+        {
+            Renderer capsule = root.GetComponent<Renderer>();
+            if (capsule != null) capsule.enabled = false;
+            Color uniform = new(.13f, .16f, .18f);
+            Color armor = new(.27f, .32f, .35f);
+            Color dark = new(.07f, .09f, .1f);
+            Transform t = root.transform;
+
+            Part(t, "Guard leg L", new Vector3(-.12f, -.55f, 0f), new Vector3(.17f, .9f, .2f), uniform);
+            Part(t, "Guard leg R", new Vector3(.12f, -.55f, 0f), new Vector3(.17f, .9f, .2f), uniform);
+            Part(t, "Guard boot L", new Vector3(-.12f, -.97f, .05f), new Vector3(.19f, .12f, .3f), dark);
+            Part(t, "Guard boot R", new Vector3(.12f, -.97f, .05f), new Vector3(.19f, .12f, .3f), dark);
+            Part(t, "Guard knee pad L", new Vector3(-.12f, -.5f, .11f), new Vector3(.16f, .18f, .04f), armor);
+            Part(t, "Guard knee pad R", new Vector3(.12f, -.5f, .11f), new Vector3(.16f, .18f, .04f), armor);
+            Part(t, "Guard pelvis", new Vector3(0f, -.08f, 0f), new Vector3(.44f, .2f, .26f), uniform);
+            Part(t, "Guard belt", new Vector3(0f, .03f, 0f), new Vector3(.48f, .08f, .29f), dark);
+            Part(t, "Guard belt pouch", new Vector3(.2f, .01f, .13f), new Vector3(.12f, .12f, .08f), armor);
+            Part(t, "Guard torso", new Vector3(0f, .34f, 0f), new Vector3(.5f, .6f, .3f), uniform);
+            Part(t, "Guard chest plate", new Vector3(0f, .46f, .03f), new Vector3(.54f, .32f, .3f), armor);
+            Part(t, "Guard shoulder L", new Vector3(-.34f, .6f, 0f), new Vector3(.2f, .16f, .3f), armor);
+            Part(t, "Guard shoulder R", new Vector3(.34f, .6f, 0f), new Vector3(.2f, .16f, .3f), armor);
+            Part(t, "Guard arm L", new Vector3(-.36f, .3f, 0f), new Vector3(.13f, .5f, .15f), uniform);
+            Part(t, "Guard arm R", new Vector3(.36f, .3f, 0f), new Vector3(.13f, .5f, .15f), uniform);
+            Part(t, "Guard glove L", new Vector3(-.36f, .02f, 0f), new Vector3(.14f, .16f, .17f), dark);
+            Part(t, "Guard glove R", new Vector3(.36f, .02f, 0f), new Vector3(.14f, .16f, .17f), dark);
+            Part(t, "Guard neck", new Vector3(0f, .68f, 0f), new Vector3(.14f, .08f, .14f), dark);
+            Part(t, "Guard head", new Vector3(0f, .82f, 0f), new Vector3(.24f, .24f, .24f), new Color(.34f, .3f, .28f));
+            Part(t, "Guard helmet", new Vector3(0f, .92f, 0f), new Vector3(.29f, .15f, .3f), armor);
+            Part(t, "Guard visor", new Vector3(0f, .83f, .13f), new Vector3(.22f, .06f, .03f), accent, true);
+            Part(t, "Guard backpack", new Vector3(0f, .38f, -.21f), new Vector3(.32f, .34f, .16f), dark);
+            Part(t, "Guard radio", new Vector3(.12f, .58f, -.16f), new Vector3(.06f, .14f, .06f), armor);
+            Part(t, "Guard chest light", new Vector3(0f, .52f, .2f), new Vector3(.07f, .07f, .03f), accent, true);
+            Part(t, "Guard sidearm", new Vector3(.3f, .05f, .04f), new Vector3(.07f, .18f, .08f), dark);
+        }
+    }
+
     public sealed class PrototypeGuard : MonoBehaviour
     {
         public string Id { get; private set; }
@@ -209,6 +322,7 @@ namespace BlindProtocol.Core
         private int patrolIndex;
         private float pauseUntil;
         private float nextRadioAt;
+        private GuardState lastState = GuardState.Patrol;
         public void ResetMission()
         {
             decision.ResetDecision();
@@ -244,7 +358,8 @@ namespace BlindProtocol.Core
             if (Time.deltaTime <= 0f) return;
             if (agent == null) agent = PrototypeGameManager.Instance.Agent;
             if (agent == null) return;
-            if (!PrototypeGameManager.Instance.SimulationAuthority || PrototypeGameManager.Instance.EscapeComplete)
+            if (!PrototypeGameManager.Instance.SimulationAuthority || PrototypeGameManager.Instance.EscapeComplete
+                || PrototypeGameManager.Instance.MissionFailed)
             {
                 if (locomotion.Agent.isOnNavMesh) locomotion.Agent.isStopped = true;
                 return;
@@ -285,8 +400,15 @@ namespace BlindProtocol.Core
                 decision.Model.TickWithoutContact(Time.deltaTime);
             }
 
+            if (State != lastState)
+            {
+                lastState = State;
+                if (State == GuardState.Searching) decision.ResetSearch();
+            }
+
             Vector3 destination = decision.ChooseDestination(agent, PatrolPath, patrolIndex);
             if (State == GuardState.Patrol && Time.time < pauseUntil) return;
+            if (State == GuardState.Suspicious) return;
             bool reachable = locomotion.MoveTo(destination);
             if (!reachable && decision.HasVisualContact) locomotion.MoveTo(agent.transform.position);
             Vector3 planar = transform.position - destination;
@@ -295,6 +417,12 @@ namespace BlindProtocol.Core
             {
                 patrolIndex = (patrolIndex + 1) % PatrolPath.Length;
                 pauseUntil = Time.time + (Role == GuardRole.PatrolSpecialist ? .3f : 1f);
+                if (locomotion.Agent.isOnNavMesh) locomotion.Agent.ResetPath();
+            }
+            else if (State == GuardState.Searching && (!reachable || planar.sqrMagnitude < .8f * .8f))
+            {
+                // Walk the inspection points in order; an unreachable point is skipped, never retried forever.
+                decision.AdvanceSearch();
                 if (locomotion.Agent.isOnNavMesh) locomotion.Agent.ResetPath();
             }
         }

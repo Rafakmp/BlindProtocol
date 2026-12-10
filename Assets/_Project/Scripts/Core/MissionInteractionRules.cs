@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace BlindProtocol.Core
 {
@@ -98,5 +99,102 @@ namespace BlindProtocol.Core
         public static string RoleHint(bool hackerView) => hackerView
             ? "TAB: BACK TO THE FIELD AGENT"
             : "TAB: OPEN HACKER TOOLS";
+    }
+
+    // Container lifecycle as one phase, so one prompt and one rejection cover every state.
+    // The manager owns the state; these helpers only read it and stay testable without a scene.
+    public enum ContainerPhase
+    {
+        NotRequired, Locked, Available, AwaitingAuthorization, AwaitingReagents, ReadyToCarry, InTransit, Delivered
+    }
+
+    public static class ContainerStateRules
+    {
+        public static ContainerPhase Phase(bool required, bool delivered, bool inTransit, bool readyToCarry,
+            bool awaitingReagents, bool awaitingAuthorization, bool locked)
+        {
+            if (!required) return ContainerPhase.NotRequired;
+            if (delivered) return ContainerPhase.Delivered;
+            if (inTransit) return ContainerPhase.InTransit;
+            if (readyToCarry) return ContainerPhase.ReadyToCarry;
+            if (awaitingReagents) return ContainerPhase.AwaitingReagents;
+            if (awaitingAuthorization) return ContainerPhase.AwaitingAuthorization;
+            return locked ? ContainerPhase.Locked : ContainerPhase.Available;
+        }
+
+        public static bool CanStartSynthesis(ContainerPhase phase) => phase == ContainerPhase.Available;
+        public static bool CanPickUp(ContainerPhase phase) => phase == ContainerPhase.ReadyToCarry;
+
+        // Every phase names the exact next control, so a player never has to guess.
+        public static string Prompt(ContainerPhase phase, string name, string interactKey, int progress, int total,
+            string reagentKeys)
+        {
+            switch (phase)
+            {
+                case ContainerPhase.NotRequired:
+                    return name + " // NOT REQUIRED IN THIS MISSION";
+                case ContainerPhase.Locked:
+                    return name + " // LOCKED // SPECIAL REAGENT NEEDS THE TWO-AGENT SWITCH";
+                case ContainerPhase.Delivered:
+                    return name + " // DELIVERED // OBJECTIVE COMPLETE";
+                case ContainerPhase.InTransit:
+                    return name + " // CONTAINER IN TRANSIT // WALK IT TO DISPATCH";
+                case ContainerPhase.ReadyToCarry:
+                    return "[" + interactKey + "] CARRY CONTAINER // " + name;
+                case ContainerPhase.AwaitingReagents:
+                    return name + " // AUTHORIZED // " + progress + " OF " + Math.Max(1, total)
+                        + " REAGENTS // ENTER " + reagentKeys;
+                case ContainerPhase.AwaitingAuthorization:
+                    return name + " // REQUEST SENT // [TAB] HACKER VIEW: AUTHORIZE";
+                default:
+                    return "[" + interactKey + "] REQUEST SYNTHESIS // " + name;
+            }
+        }
+
+        // An accepted interaction returns an empty string; every other phase explains what is missing.
+        public static string Rejection(ContainerPhase phase, string name) => phase switch
+        {
+            ContainerPhase.NotRequired => name + " is not a target in this mission.",
+            ContainerPhase.Locked => name + " is locked. The special reagent needs the two-Agent switch.",
+            ContainerPhase.AwaitingAuthorization => name + " request is pending. Press Tab for Hacker view and authorize it.",
+            ContainerPhase.AwaitingReagents => name + " is authorized. Enter the reagent sequence with the reagent keys.",
+            ContainerPhase.InTransit => "A container is already in transit. Deliver it at Dispatch first.",
+            ContainerPhase.Delivered => name + " is already delivered.",
+            _ => string.Empty
+        };
+    }
+
+    // BP-07: one projection for the map graphic and the room labels, so the two can never disagree.
+    // Pure math, testable without a scene.
+    public static class MapProjection
+    {
+        public static Vector2 Normalize(Vector3 world, Vector2 minimum, Vector2 maximum) => new(
+            Mathf.InverseLerp(minimum.x, maximum.x, world.x),
+            Mathf.InverseLerp(minimum.y, maximum.y, world.z));
+
+        // Largest aspect-correct rectangle that fits inside the available space, centred.
+        public static Rect Fit(Rect available, float worldWidth, float worldHeight)
+        {
+            if (available.width <= .01f || available.height <= .01f || worldWidth <= .01f || worldHeight <= .01f)
+                return available;
+            float aspect = worldWidth / worldHeight;
+            float width = available.width;
+            float height = available.height;
+            if (width / height > aspect) width = height * aspect; else height = width / aspect;
+            return new Rect(available.center.x - width * .5f, available.center.y - height * .5f, width, height);
+        }
+
+        public static Vector2 ToMap(Rect map, Vector2 normalized) => new(
+            Mathf.Lerp(map.xMin, map.xMax, Mathf.Clamp01(normalized.x)),
+            Mathf.Lerp(map.yMin, map.yMax, Mathf.Clamp01(normalized.y)));
+
+        // Label width follows the room size in the map, clamped so the text always fits in the room.
+        public static Rect LabelRect(Rect map, Vector2 normalized, float roomWidthWorld, float worldWidth,
+            float height, float minWidth, float maxWidth)
+        {
+            float width = Mathf.Clamp(map.width * roomWidthWorld / Mathf.Max(.01f, worldWidth), minWidth, maxWidth);
+            Vector2 center = ToMap(map, normalized);
+            return new Rect(center.x - width * .5f, center.y - height * .5f, width, height);
+        }
     }
 }

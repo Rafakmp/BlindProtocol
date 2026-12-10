@@ -29,6 +29,8 @@ namespace BlindProtocol.Core
         private const double CameraOutageSeconds = 4d;
         private const double DoorCooldownSeconds = 2d;
         private const double DoorFailureSeconds = 3d;
+        // BP-04: the escape window that ends in mission failure.
+        public const double CountdownSeconds = 120d;
 
         private readonly Dictionary<string, double> doorReadyAt = new(StringComparer.Ordinal);
         private readonly Dictionary<string, double> doorFailureEndsAt = new(StringComparer.Ordinal);
@@ -37,17 +39,39 @@ namespace BlindProtocol.Core
 
         public bool Active { get; private set; }
         public bool Complete { get; private set; }
+        // BP-04 / BP-05: once the countdown expires the mission is lost and cannot be completed.
+        public bool Failed { get; private set; }
+        public string FailureReason { get; private set; } = string.Empty;
+        public double StartedAt => startedAt;
         public void Reset()
         {
-            Active = false; Complete = false; startedAt = 0; acceptedDoorCommands = 0;
+            Active = false; Complete = false; Failed = false; FailureReason = string.Empty;
+            startedAt = 0; acceptedDoorCommands = 0;
             doorReadyAt.Clear(); doorFailureEndsAt.Clear();
         }
 
         public void Begin(double now)
         {
-            if (Active) return;
+            if (Active || Complete || Failed) return;
             Active = true;
             startedAt = now;
+        }
+
+        // 0 when the countdown is not running, so the HUD never shows a stale time.
+        public float RemainingSeconds(double now)
+        {
+            if (!Active || Complete || Failed) return 0f;
+            return (float)Math.Max(0d, CountdownSeconds - Math.Max(0d, now - startedAt));
+        }
+
+        // Starts once and only once; the caller owns the failure transition.
+        public bool Expire(double now)
+        {
+            if (!Active || Complete || Failed) return false;
+            if (Math.Max(0d, now - startedAt) < CountdownSeconds) return false;
+            Failed = true;
+            FailureReason = "Red alert countdown expired before extraction.";
+            return true;
         }
 
         public CameraAvailability GetCameraAvailability(int cameraIndex, int cameraCount, double now)
@@ -83,7 +107,7 @@ namespace BlindProtocol.Core
 
         public bool TryComplete(bool objectivesComplete)
         {
-            if (!Active || Complete || !objectivesComplete) return false;
+            if (!Active || Complete || Failed || !objectivesComplete) return false;
             Complete = true;
             return true;
         }

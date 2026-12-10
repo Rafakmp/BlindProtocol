@@ -146,6 +146,7 @@ namespace BlindProtocol.UI
         private void Build()
         {
             GameObject canvasObject = new("Settings UI", typeof(RectTransform), typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler), typeof(UnityEngine.UI.GraphicRaycaster));
+            canvasObject.AddComponent<VisualThemeBinder>();
             canvasObject.transform.SetParent(transform, false);
             Canvas canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;

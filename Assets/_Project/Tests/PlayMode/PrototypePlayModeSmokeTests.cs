@@ -228,6 +228,8 @@ namespace BlindProtocol.Tests
             Assert.That(manager.RequiredChemicals, Is.EqualTo(1));
             Assert.That(manager.SwitchComplete, Is.False);
             Assert.That(manager.MissionComplete, Is.True);
+            Assert.That(manager.TryCompleteEscape(), Is.False, "Extraction must require the Dispatch pad.");
+            PlaceAgentAtExtraction(manager);
             Assert.That(manager.TryCompleteEscape(), Is.True);
             manager.ConfigureMission(2);
             Assert.That(manager.RequiredChemicals, Is.EqualTo(3));
@@ -366,9 +368,31 @@ namespace BlindProtocol.Tests
             manager.ActivateConsole(false, "agent-2");
             CompleteChemical(manager, manager.Stations.Find(station => station.Id == "chemical-special"));
 
+            // BP-05: objectives alone are not enough; the Agent must stand on the Dispatch pad.
+            Assert.That(manager.AgentAtExtraction, Is.False);
+            Assert.That(manager.TryCompleteEscape(), Is.False, "Extraction must require the physical pad.");
+            Assert.That(manager.EscapeComplete, Is.False);
+            CharacterController body = manager.Agent.GetComponent<CharacterController>();
+            body.enabled = false;
+            manager.Agent.transform.position = manager.ExtractionPosition;
+            body.enabled = true;
+            Physics.SyncTransforms();
+
+            Assert.That(manager.AgentAtExtraction, Is.True);
             Assert.That(manager.TryCompleteEscape(), Is.True);
             Assert.That(manager.EscapeComplete, Is.True);
+            Assert.That(manager.MissionFailed, Is.False, "A completed escape must not fail afterwards.");
+            Assert.That(manager.TryCompleteEscape(), Is.False, "Completion triggers once.");
             Assert.That(manager.Guards, Has.All.Matches<PrototypeGuard>(guard => guard.Locomotion.Agent.isStopped));
+        }
+
+        private static void PlaceAgentAtExtraction(PrototypeGameManager manager)
+        {
+            CharacterController body = manager.Agent.GetComponent<CharacterController>();
+            body.enabled = false;
+            manager.Agent.transform.position = manager.ExtractionPosition;
+            body.enabled = true;
+            Physics.SyncTransforms();
         }
 
         private static void CompleteChemical(PrototypeGameManager manager, PrototypeChemicalStation station)

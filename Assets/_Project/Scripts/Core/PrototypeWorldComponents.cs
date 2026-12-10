@@ -5,7 +5,7 @@ using BlindProtocol.Player;
 
 namespace BlindProtocol.Core
 {
-    public enum GuardState { Patrol, Suspicious, Investigating, Chasing, RedAlert }
+    public enum GuardState { Patrol, Suspicious, Investigating, Chasing, RedAlert, Searching, ReturningToPatrol }
     public enum PrototypeKind { Door, Computer, ChemicalStation, Extraction, BiometricConsole }
 
     public class PrototypeInteractable : MonoBehaviour
@@ -43,29 +43,69 @@ namespace BlindProtocol.Core
         public bool IsOpen { get; private set; }
         public Vector3 ClosedScale { get; set; }
         private Transform panel;
+        private Renderer stateLamp;
         private AudioSource doorAudio;
         private AudioClip openClip;
         private AudioClip closeClip;
+
+        private static readonly System.Collections.Generic.Dictionary<(Color, bool), Material> doorMaterials = new();
+
+        // BP-09: the door is built from primitives at the real doorway size, so no oversized greybox
+        // cube shows around the model. The gameplay collider and the NavMesh obstacle stay untouched.
+        private static Material DoorMaterial(Color color, bool emissive)
+        {
+            if (doorMaterials.TryGetValue((color, emissive), out Material cached)) return cached;
+            Material material = new(Shader.Find("Universal Render Pipeline/Lit")) { color = color };
+            material.SetFloat("_Smoothness", .48f);
+            if (emissive)
+            {
+                material.EnableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor", color * 1.6f);
+            }
+            doorMaterials[(color, emissive)] = material;
+            return material;
+        }
+
+        private GameObject DoorPart(string name, Vector3 worldOffset, Vector3 worldSize, Color color, bool emissive)
+        {
+            Vector3 scale = transform.lossyScale;
+            GameObject part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            part.name = name;
+            part.transform.SetParent(transform, false);
+            part.transform.localPosition = new Vector3(worldOffset.x / Mathf.Max(.01f, scale.x),
+                worldOffset.y / Mathf.Max(.01f, scale.y), worldOffset.z / Mathf.Max(.01f, scale.z));
+            part.transform.localRotation = Quaternion.identity;
+            part.transform.localScale = new Vector3(worldSize.x / Mathf.Max(.01f, scale.x),
+                worldSize.y / Mathf.Max(.01f, scale.y), worldSize.z / Mathf.Max(.01f, scale.z));
+            Collider partCollider = part.GetComponent<Collider>();
+            if (partCollider != null) Object.Destroy(partCollider);
+            part.GetComponent<Renderer>().sharedMaterial = DoorMaterial(color, emissive);
+            return part;
+        }
+
         private void Awake()
         {
-            bool modelPanel = RuntimeModelVisual.TryAdd(gameObject,
-                "SourcePacks/Quaternius/Modular SciFi MegaKit[Standard]/FBX/Platforms/Door_Simple",
-                "Sliding Panel", .78f, false);
-            if (modelPanel)
-            {
-                Renderer rootRenderer = GetComponent<Renderer>();
-                if (rootRenderer != null) rootRenderer.enabled = false;
-                panel = transform.Find("Sliding Panel");
-            }
-            else
-            {
-                GameObject movingPanel = new("Sliding Panel", typeof(MeshFilter),typeof(MeshRenderer));
-                movingPanel.transform.SetParent(transform,false);
-                movingPanel.GetComponent<MeshFilter>().sharedMesh=GetComponent<MeshFilter>().sharedMesh;
-                movingPanel.GetComponent<Renderer>().sharedMaterial=GetComponent<Renderer>().sharedMaterial;
-                GetComponent<Renderer>().enabled=false;
-                panel=movingPanel.transform;
-            }
+            Renderer rootRenderer = GetComponent<Renderer>();
+            if (rootRenderer != null) rootRenderer.enabled = false;
+            Color steel = new(.3f, .36f, .4f);
+            Color dark = new(.11f, .15f, .17f);
+            DoorPart("Door jamb left", new Vector3(-1.52f, 0f, 0f), new Vector3(.18f, 3.3f, .42f), steel, false);
+            DoorPart("Door jamb right", new Vector3(1.52f, 0f, 0f), new Vector3(.18f, 3.3f, .42f), steel, false);
+            DoorPart("Door header", new Vector3(0f, 1.56f, 0f), new Vector3(3.24f, .18f, .42f), steel, false);
+            DoorPart("Door threshold", new Vector3(0f, -1.6f, 0f), new Vector3(3f, .08f, .42f), dark, false);
+            GameObject leaf = DoorPart("Sliding Panel", new Vector3(0f, -.02f, 0f), new Vector3(2.84f, 3.06f, .1f), dark, false);
+            panel = leaf.transform;
+            // Vertical seam and an edge strip make the leaf read as a powered sliding door.
+            GameObject seam = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            seam.name = "Panel seam";
+            seam.transform.SetParent(leaf.transform, false);
+            seam.transform.localPosition = Vector3.zero;
+            seam.transform.localScale = new Vector3(.02f, .92f, 1.25f);
+            Object.Destroy(seam.GetComponent<Collider>());
+            seam.GetComponent<Renderer>().sharedMaterial = DoorMaterial(steel, false);
+            DoorPart("Door sill light", new Vector3(0f, -1.5f, 0f), new Vector3(2.7f, .04f, .3f), new Color(.3f, .8f, 1f), true);
+            stateLamp = DoorPart("Door state lamp", new Vector3(1.24f, 1.44f, .24f), new Vector3(.26f, .09f, .06f),
+                new Color(.9f, .3f, .25f), true).GetComponent<Renderer>();
             GameObject sensor=new("Door interaction volume",typeof(BoxCollider));
             sensor.transform.SetParent(transform,false);
             sensor.GetComponent<BoxCollider>().isTrigger=true;
@@ -89,6 +129,8 @@ namespace BlindProtocol.Core
             GetComponent<Collider>().enabled = !IsOpen;
             NavMeshObstacle obstacle = GetComponent<NavMeshObstacle>();
             if (obstacle != null) obstacle.enabled = !IsOpen;
+            if (stateLamp != null)
+                stateLamp.sharedMaterial = DoorMaterial(IsOpen ? new Color(.25f, .9f, .45f) : new Color(.9f, .3f, .25f), true);
             AudioClip clip = IsOpen ? openClip : closeClip;
             if (clip != null) doorAudio.PlayOneShot(clip);
             return true;
@@ -104,6 +146,38 @@ namespace BlindProtocol.Core
     {
         public bool Queued;
         public bool Completed;
+
+        // BP-09: the monitor follows the real terminal phase, so the state is visible in the world.
+        public Renderer Screen { get; set; }
+        private static readonly System.Collections.Generic.Dictionary<Color, Material> screenMaterials = new();
+        private TerminalPhase lastScreenPhase = TerminalPhase.NotRequired;
+
+        private static Material ScreenMaterial(Color color)
+        {
+            if (screenMaterials.TryGetValue(color, out Material cached)) return cached;
+            Material material = new(Shader.Find("Universal Render Pipeline/Lit")) { color = color };
+            material.SetFloat("_Smoothness", .65f);
+            material.EnableKeyword("_EMISSION");
+            material.SetColor("_EmissionColor", color * 1.4f);
+            screenMaterials[color] = material;
+            return material;
+        }
+
+        private void Update()
+        {
+            if (Screen == null || PrototypeGameManager.Instance == null) return;
+            TerminalPhase phase = PrototypeGameManager.Instance.GetTerminalPhase(this);
+            if (phase == lastScreenPhase) return;
+            lastScreenPhase = phase;
+            Screen.sharedMaterial = ScreenMaterial(phase switch
+            {
+                TerminalPhase.Complete => new Color(.25f, .85f, .45f),
+                TerminalPhase.Processing => new Color(.2f, .85f, 1f),
+                TerminalPhase.Requested => new Color(.95f, .7f, .25f),
+                TerminalPhase.NotRequired => new Color(.35f, .4f, .43f),
+                _ => new Color(.18f, .55f, .65f)
+            });
+        }
         // The prompt follows the real request state, so it never asks again after a request.
         public override string Prompt
         {
@@ -125,24 +199,56 @@ namespace BlindProtocol.Core
         public bool Completed;
         public bool AwaitingInput;
         public bool InTransit;
+        public ContainerPhase Phase => PrototypeGameManager.Instance.GetContainerPhase(this);
         public override string Prompt => PrototypeGameManager.Instance.DescribeChemicalStation(this);
-        public override void Interact()
-        {
-            if (ReadyToCarry) PrototypeGameManager.Instance.PickUpChemical(this);
-            else if (Unlocked && !WaitingForHacker && !AwaitingInput && !InTransit && !Completed) PrototypeGameManager.Instance.StartChemical(this);
-        }
+        // One entry point: the manager answers every state, so no press is silently ignored.
+        public override void Interact() => PrototypeGameManager.Instance.InteractWithContainer(this);
     }
 
     public sealed class PrototypeExtraction : PrototypeInteractable
     {
+        private Renderer[] visuals;
+        private MaterialPropertyBlock tint;
+        private bool? lastAvailable;
+
+        // BP-05: the pad reads as available only when the mission can actually be extracted.
+        public bool Available => PrototypeGameManager.Instance != null
+            && PrototypeGameManager.Instance.MissionComplete && !PrototypeGameManager.Instance.EscapeComplete
+            && !PrototypeGameManager.Instance.MissionFailed;
+
+        private void Awake()
+        {
+            visuals = GetComponentsInChildren<Renderer>(true);
+            tint = new MaterialPropertyBlock();
+        }
+
+        private void Update()
+        {
+            bool available = Available;
+            if (lastAvailable == available) return;
+            lastAvailable = available;
+            Color color = available ? new Color(.35f, 1f, .5f) : new Color(.12f, .32f, .2f);
+            foreach (Renderer visual in visuals)
+            {
+                if (visual == null) continue;
+                visual.GetPropertyBlock(tint);
+                tint.SetColor("_BaseColor", color);
+                tint.SetColor("_Color", color);
+                visual.SetPropertyBlock(tint);
+            }
+        }
+
         public override string Prompt
         {
             get
             {
                 PrototypeGameManager manager = PrototypeGameManager.Instance;
+                if (manager.MissionFailed) return DisplayName + " // MISSION FAILED // RESTART WITH F9";
                 if (manager.CarryingChemical) return "[" + InteractKey + "] DELIVER CONTAINER // " + DisplayName;
-                if (manager.MissionComplete && !manager.EscapeComplete) return "[" + InteractKey + "] EXTRACT // OBJECTIVES COMPLETE";
                 if (manager.EscapeComplete) return DisplayName + " // EXTRACTION COMPLETE";
+                if (manager.MissionComplete) return manager.AgentAtExtraction
+                    ? "[" + InteractKey + "] EXTRACT // OBJECTIVES COMPLETE"
+                    : DisplayName + " // STAND ON THE PAD, THEN PRESS " + InteractKey + " TO EXTRACT";
                 return DisplayName + " // EXTRACTION LOCKED // FINISH OBJECTIVES FIRST";
             }
         }
@@ -175,38 +281,79 @@ namespace BlindProtocol.Core
 
     public sealed class AgentInteraction : MonoBehaviour
     {
+        private const float InteractionRange = 3f;
+        // A thin ray needs pixel-accurate aim; the sphere cast accepts a near miss.
+        private const float AimAssistRadius = .45f;
+        private const float InteractionCooldown = .25f;
+        private const float NearbyContainerRange = 8f;
         private Camera agentCamera;
         private PrototypeInteractable focused;
+        private float nextInteractionTime;
         public string CurrentPrompt { get; private set; } = string.Empty;
         public PrototypeInteractable CurrentTarget => focused;
+        public PrototypeChemicalStation NearbyContainer { get; private set; }
 
         private void Awake() => agentCamera = GetComponentInChildren<Camera>();
 
         private void Update()
         {
+            PrototypeGameManager manager = PrototypeGameManager.Instance;
+            if (manager == null) return;
             Keyboard keyboard = Keyboard.current;
-            PrototypeInteractable target = null;
-            bool hasTarget = PrototypeGameManager.Instance.FieldInputAllowed && Cursor.lockState == CursorLockMode.Locked && TryGetTarget(out target);
+            PrototypeInteractable target = FindTarget();
             if (focused != target)
             {
                 if (focused != null) focused.SetFocused(false);
                 focused = target;
                 if (focused != null) focused.SetFocused(true);
             }
-            CurrentPrompt = hasTarget ? target.Prompt : string.Empty;
-            if (keyboard == null || !hasTarget) return;
-            if (GameplayInput.Pressed(GameplayControl.Interact)) target.Interact();
+            NearbyContainer = FindNearbyContainer(manager);
+
+            bool inputAllowed = manager.FieldInputAllowed;
+            CurrentPrompt = target == null ? string.Empty
+                : inputAllowed ? target.Prompt
+                : target.Prompt + " // CLICK TO RESUME CONTROL";
+            if (keyboard == null || target == null || !inputAllowed) return;
+            if (Time.time < nextInteractionTime) return;
+            if (GameplayInput.Pressed(GameplayControl.Interact))
+            {
+                nextInteractionTime = Time.time + InteractionCooldown;
+                target.Interact();
+                return;
+            }
             if (target is not PrototypeChemicalStation station || !station.AwaitingInput) return;
-            if (GameplayInput.Pressed(GameplayControl.Alpha)) PrototypeGameManager.Instance.SubmitChemicalInput(station, ChemicalReagent.Alpha);
-            else if (GameplayInput.Pressed(GameplayControl.Beta)) PrototypeGameManager.Instance.SubmitChemicalInput(station, ChemicalReagent.Beta);
-            else if (GameplayInput.Pressed(GameplayControl.Gamma)) PrototypeGameManager.Instance.SubmitChemicalInput(station, ChemicalReagent.Gamma);
+            if (GameplayInput.Pressed(GameplayControl.Alpha)) manager.SubmitChemicalInput(station, ChemicalReagent.Alpha);
+            else if (GameplayInput.Pressed(GameplayControl.Beta)) manager.SubmitChemicalInput(station, ChemicalReagent.Beta);
+            else if (GameplayInput.Pressed(GameplayControl.Gamma)) manager.SubmitChemicalInput(station, ChemicalReagent.Gamma);
         }
 
-        private bool TryGetTarget(out PrototypeInteractable target)
+        private PrototypeInteractable FindTarget()
         {
-            target = null;
-            return Physics.Raycast(agentCamera.transform.position, agentCamera.transform.forward, out RaycastHit hit, 3f, ~0, QueryTriggerInteraction.Collide)
-                && (target = hit.collider.GetComponentInParent<PrototypeInteractable>()) != null;
+            if (agentCamera == null) agentCamera = GetComponentInChildren<Camera>();
+            if (agentCamera == null) return null;
+            Transform view = agentCamera.transform;
+            if (Physics.Raycast(view.position, view.forward, out RaycastHit hit, InteractionRange, ~0, QueryTriggerInteraction.Collide))
+            {
+                PrototypeInteractable direct = hit.collider.GetComponentInParent<PrototypeInteractable>();
+                if (direct != null) return direct;
+            }
+            return Physics.SphereCast(view.position, AimAssistRadius, view.forward, out RaycastHit assist,
+                InteractionRange, ~0, QueryTriggerInteraction.Collide)
+                ? assist.collider.GetComponentInParent<PrototypeInteractable>()
+                : null;
+        }
+
+        private PrototypeChemicalStation FindNearbyContainer(PrototypeGameManager manager)
+        {
+            PrototypeChemicalStation nearest = null;
+            float best = NearbyContainerRange * NearbyContainerRange;
+            foreach (PrototypeChemicalStation station in manager.Stations)
+            {
+                if (station == null || station.Completed || !manager.IsRequiredChemical(station.Id)) continue;
+                float distance = (station.transform.position - transform.position).sqrMagnitude;
+                if (distance <= best) { best = distance; nearest = station; }
+            }
+            return nearest;
         }
     }
 }

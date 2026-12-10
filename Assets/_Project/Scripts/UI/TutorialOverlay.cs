@@ -89,6 +89,13 @@ namespace BlindProtocol.UI
                 ShowComplete();
                 return;
             }
+            // BP-05: a failed mission must not keep asking for training steps.
+            if (manager.MissionFailed)
+            {
+                running = false;
+                panel.SetActive(false);
+                return;
+            }
             if (remaining <= 0f)
             {
                 timerText.text = "TRAINING TIMER ENDED // F1 OPENS THE BRIEFING";
@@ -239,6 +246,7 @@ namespace BlindProtocol.UI
         {
             TMP_FontAsset font = TMP_Settings.defaultFontAsset;
             canvasObject = new GameObject("Tutorial UI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvasObject.AddComponent<VisualThemeBinder>();
             canvasObject.transform.SetParent(transform, false);
             Canvas canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;

@@ -139,3 +139,47 @@ Fix:
 4. Build. Leave the Editor open or close it, but do not close it during the compile.
 
 Do not delete `Library/ArtifactDB`, `Library/PackageCache` or `Library/Bee` by hand while the Editor runs.
+
+## 10. BP-04 to BP-06 manual checks (2026-12-10)
+
+Use `Builds/BlindProtocol-Windows-20261210-BP06/BlindProtocol.exe`. The main menu must show `BP-01..06 BUILD 6`.
+
+### 10.1 Red-alert countdown (BP-04)
+1. Start the short mission offline.
+2. Reach Red Alert: break three containers, or complete every objective.
+3. The Field objective panel and the Hacker status strip must show `ESCAPE 120s LEFT`, then count down about once per second.
+4. Press Tab and return. The countdown must not restart.
+5. Wait 120 s. The overlay must show `MISSION FAILED` once.
+
+### 10.2 Failure and restart (BP-05)
+1. With the failure overlay open, movement, interaction and Tab must not work.
+2. Press F9 or the restart button. The overlay must close, the countdown must be gone, and objectives must be 0/2 and 0/1.
+3. Complete both hacks and deliver the container, then press E at Dispatch from outside the pad. The message must ask you to stand on the pad.
+4. Stand on the pad (it turns green). Press E. Extraction must complete once, and no failure may follow.
+
+### 10.3 Guard search (BP-06)
+1. Let a guard see you, then break line of sight.
+2. The guard must chase for about 2 s, search four points around your last position for about 12 s, walk back to its patrol route and resume patrol.
+3. Make a noise and hide. The guard must investigate the noise position, not an unrelated room, then search and return.
+4. Force Red Alert. Guards must stay in Red Alert and head for extraction, and must stop after mission failure or completion.
+
+## 11. BP-07 to BP-09 manual checks (2026-12-10)
+
+Use `Builds/BlindProtocol-Windows-20261210-BP09/BlindProtocol.exe`; the main menu must show `BP-07..09 BUILD 7`.
+
+### 11.1 Hacker map (BP-07)
+1. Press Tab. Every room must show its name on a dark plate inside its room rectangle, above the markers.
+2. The legend must list 10 symbols and match what the map draws.
+3. Resize between 1280x720 and 1920x1080. The map must keep its shape and the names must stay inside it and stay readable.
+4. Check that doors, terminals, containers, cameras and the extraction cross all appear and change colour with their state.
+
+### 11.2 Shared interface (BP-08)
+1. Main menu, Play Online, Settings, Pause and Tutorial must use the same graphite panels, cyan titles and button hover/disabled colours.
+2. Every button must still work: create and join, ready, pause and resume, settings changes, tutorial skip.
+
+### 11.3 Environment (BP-09)
+1. Walk each room: panelled walls, ribs, conduits, ceiling beams, benches or racks or tanks by room function.
+2. Open and close a door: the leaf slides, the state lamp is green when open and red when closed, and no oversized cube shows around the frame.
+3. Check a terminal: desk, monitor and keyboard, and the screen colour follows the terminal state.
+4. Look at a guard: humanoid with helmet and visor, and it must still patrol, chase, search and return.
+5. Check that the scene is neither washed out nor too dark, and that all mission colours are still readable.

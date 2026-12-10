@@ -66,6 +66,10 @@ namespace BlindProtocol.Multiplayer
         public bool SwitchComplete;
         public bool EscapeActive;
         public bool EscapeComplete;
+        // BP-04 / BP-05: the host owns the countdown; clients display its value and the failure.
+        public float EscapeRemaining;
+        public bool MissionFailed;
+        public string FailureReason;
         public WorldObjectSnapshot[] Doors;
         public WorldObjectSnapshot[] Computers;
         public WorldObjectSnapshot[] Stations;

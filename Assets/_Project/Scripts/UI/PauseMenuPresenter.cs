@@ -128,6 +128,7 @@ namespace BlindProtocol.UI
                     new Vector2(.5f, .5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(20f, 16f, 20f, 16f));
 
             canvasObject = new GameObject("Pause UI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvasObject.AddComponent<VisualThemeBinder>();
             canvasObject.transform.SetParent(transform, false);
             Canvas canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;

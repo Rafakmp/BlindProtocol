@@ -35,7 +35,7 @@ namespace BlindProtocol.UI
         private bool previousAudioPause;
 
         // Visible on screen so the player can tell one build from another.
-        public const string BuildStamp = "MENU BUILD 3 // 2026-12-08";
+        public const string BuildStamp = "BP-07..09 BUILD 7 // 2026-12-10";
 
         public bool IsOpen => open;
 
@@ -160,6 +160,7 @@ namespace BlindProtocol.UI
                     new Vector2(.5f, .5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(20f, 16f, 20f, 16f));
 
             canvasObject = new GameObject("Main Menu UI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvasObject.AddComponent<VisualThemeBinder>();
             canvasObject.transform.SetParent(transform, false);
             Canvas canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;

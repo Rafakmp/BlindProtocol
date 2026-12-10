@@ -24,7 +24,11 @@ Per-stage status table and fixed defects: `IMPLEMENTED_STATUS.md`, last section.
 
 Method: `-bp-benchmark`, offline field view, view turning at the spawn point, guards patrolling, last 1800 frames of a 40 s run. One viewpoint only: the Hacker view with a live camera feed, red alert and online play were not measured.
 
-Build folder: `Builds/BlindProtocol-Windows-20261210-BP11/` (not committed).
+Build folder for the measurements above: `Builds/BlindProtocol-Windows-20261210-BP11/` (not committed).
+
+### Final test build (BUILD 9)
+
+`Builds/BlindProtocol-Windows-Final-Test/BlindProtocol.exe` (not committed). Same code as BUILD 8 with a new menu stamp. EditMode 110/110, PlayMode 15 passed and 1 skipped. Build succeeded: 0 errors, 1 warning (Unity services project-link check in batch mode). The executable was launched twice for 30 s (main menu; offline mission via `-bp-benchmark`): 0 errors, 0 exceptions, clean exit. Not played by hand.
 
 ---
 

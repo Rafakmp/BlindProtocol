@@ -184,9 +184,9 @@ Use `Builds/BlindProtocol-Windows-20261210-BP09/BlindProtocol.exe`; the main men
 4. Look at a guard: humanoid with helmet and visor, and it must still patrol, chase, search and return.
 5. Check that the scene is neither washed out nor too dark, and that all mission colours are still readable.
 
-## 12. Recovery pass, BUILD 8 (2026-12-10)
+## 12. Recovery pass, final test build, BUILD 9 (2026-12-10)
 
-Build: `Builds/BlindProtocol-Windows-20261210-BP11/BlindProtocol.exe`; the main menu shows `BP-01..11 BUILD 8`.
+Build: `Builds/BlindProtocol-Windows-Final-Test/BlindProtocol.exe`; the main menu shows `BP-01..11 BUILD 9 FINAL TEST`.
 
 ### 12.1 Automated checks (Unity 6000.5.6f1 batch mode)
 

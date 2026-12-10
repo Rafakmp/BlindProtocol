@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "unityMCP": {
+      "command": "C:/Users/win10/AppData/Roaming/Python/Python314/Scripts/uvx.exe",
+      "args": [
+        "--from",
+        "mcpforunityserver==10.3.0",
+        "mcp-for-unity",
+        "--transport",
+        "stdio"
+      ]
+    }
+  }
+}

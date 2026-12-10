@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using BlindProtocol.Player;
 using BlindProtocol.Multiplayer;
+using BlindProtocol.UI;
 using TMPro;
 using Unity.AI.Navigation;
 using UnityEngine;
@@ -13,8 +14,15 @@ namespace BlindProtocol.Core
         public static float MissionLoadStartedAt { get; private set; }
         public static void MarkMissionRestart() => MissionLoadStartedAt = Time.realtimeSinceStartup;
 
+        // PlayMode tests drive the Agent directly; they keep the boot menu closed.
+        public static bool SuppressMainMenu { get; set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetLoadClock() => MissionLoadStartedAt = 0f;
+        private static void ResetLoadClock()
+        {
+            MissionLoadStartedAt = 0f;
+            SuppressMainMenu = false;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         public static void EnsureBuilt()
@@ -29,7 +37,14 @@ namespace BlindProtocol.Core
             AgentController agent = CreateAgent(layout.AgentSpawn);
             PrototypeGameManager manager = new GameObject("Prototype Systems").AddComponent<PrototypeGameManager>();
             manager.Initialize(agent, layout, BuildNavigation, content, configuration);
-            new GameObject("Multiplayer Systems").AddComponent<MultiplayerSessionController>().Initialize(manager);
+            MultiplayerSessionController sessions = new GameObject("Multiplayer Systems").AddComponent<MultiplayerSessionController>();
+            sessions.Initialize(manager);
+            if (!SuppressMainMenu && !Application.isBatchMode)
+            {
+                new GameObject("Main Menu").AddComponent<MainMenuPresenter>().Initialize(sessions, manager);
+                new GameObject("Pause Menu").AddComponent<PauseMenuPresenter>().Initialize(manager, sessions);
+            }
+            new GameObject("Tutorial").AddComponent<TutorialOverlay>().Initialize(manager);
             if (!Application.isEditor && !Application.isBatchMode)
                 new GameObject("Local session diagnostics").AddComponent<LocalSessionDiagnostics>();
             Debug.Log("[Blind Protocol] Six-wing laboratory and navigation initialized.");

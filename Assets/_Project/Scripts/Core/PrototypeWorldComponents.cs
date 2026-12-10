@@ -104,8 +104,16 @@ namespace BlindProtocol.Core
     {
         public bool Queued;
         public bool Completed;
-        public override string Prompt => !PrototypeGameManager.Instance.IsRequiredComputer(Id) ? DisplayName + " // not required this mission"
-            : Completed ? DisplayName + " complete" : InteractKey + ": Request hack " + DisplayName;
+        // The prompt follows the real request state, so it never asks again after a request.
+        public override string Prompt
+        {
+            get
+            {
+                PrototypeGameManager manager = PrototypeGameManager.Instance;
+                TerminalPhase phase = manager.GetTerminalPhase(this);
+                return TerminalStateRules.Prompt(phase, DisplayName, InteractKey, manager.GetQueuePosition(Id), manager.ActiveHackProgress * 100f);
+            }
+        }
         public override void Interact() => PrototypeGameManager.Instance.RequestHack(this);
     }
 
@@ -117,14 +125,7 @@ namespace BlindProtocol.Core
         public bool Completed;
         public bool AwaitingInput;
         public bool InTransit;
-        public override string Prompt => !PrototypeGameManager.Instance.IsRequiredChemical(Id) ? DisplayName + " // not required this mission"
-            : !Unlocked ? DisplayName + " locked"
-            : Completed ? DisplayName + " delivered"
-            : InTransit ? DisplayName + " // container in transit"
-            : ReadyToCarry ? InteractKey + ": Carry " + DisplayName
-            : AwaitingInput ? $"{GameplayInput.Label(GameplayControl.Alpha)}: Alpha / {GameplayInput.Label(GameplayControl.Beta)}: Beta / {GameplayInput.Label(GameplayControl.Gamma)}: Gamma // accepted {PrototypeGameManager.Instance.GetChemicalInputProgress(Id)} inputs"
-            : WaitingForHacker ? DisplayName + " awaiting Hacker"
-            : InteractKey + ": Request synthesis " + DisplayName;
+        public override string Prompt => PrototypeGameManager.Instance.DescribeChemicalStation(this);
         public override void Interact()
         {
             if (ReadyToCarry) PrototypeGameManager.Instance.PickUpChemical(this);
@@ -134,8 +135,17 @@ namespace BlindProtocol.Core
 
     public sealed class PrototypeExtraction : PrototypeInteractable
     {
-        public override string Prompt => PrototypeGameManager.Instance.CarryingChemical ? InteractKey + ": Deliver chemical"
-            : PrototypeGameManager.Instance.EscapeActive ? InteractKey + ": Extract team" : "Extraction container";
+        public override string Prompt
+        {
+            get
+            {
+                PrototypeGameManager manager = PrototypeGameManager.Instance;
+                if (manager.CarryingChemical) return "[" + InteractKey + "] DELIVER CONTAINER // " + DisplayName;
+                if (manager.MissionComplete && !manager.EscapeComplete) return "[" + InteractKey + "] EXTRACT // OBJECTIVES COMPLETE";
+                if (manager.EscapeComplete) return DisplayName + " // EXTRACTION COMPLETE";
+                return DisplayName + " // EXTRACTION LOCKED // FINISH OBJECTIVES FIRST";
+            }
+        }
         public override void Interact()
         {
             if (PrototypeGameManager.Instance.CarryingChemical) PrototypeGameManager.Instance.DeliverChemical();
@@ -147,8 +157,8 @@ namespace BlindProtocol.Core
     {
         public bool IsLeft { get; set; }
         public bool IsActive => IsLeft ? PrototypeGameManager.Instance.LeftConsoleActive : PrototypeGameManager.Instance.RightConsoleActive;
-        public override string Prompt => !PrototypeGameManager.Instance.Plan.RequiresTwoAgents ? "Biometric console // full mission only"
-            : IsActive ? DisplayName + " active" : InteractKey + ": Activate " + DisplayName;
+        public override string Prompt => !PrototypeGameManager.Instance.Plan.RequiresTwoAgents ? "BIOMETRIC CONSOLE // FULL MISSION ONLY"
+            : IsActive ? DisplayName + " // ACTIVE // SECOND CONSOLE NEEDED WITHIN 8s" : "[" + InteractKey + "] ACTIVATE // " + DisplayName;
         public override void Interact() => PrototypeGameManager.Instance.ActivateConsole(IsLeft);
     }
 
@@ -168,6 +178,7 @@ namespace BlindProtocol.Core
         private Camera agentCamera;
         private PrototypeInteractable focused;
         public string CurrentPrompt { get; private set; } = string.Empty;
+        public PrototypeInteractable CurrentTarget => focused;
 
         private void Awake() => agentCamera = GetComponentInChildren<Camera>();
 

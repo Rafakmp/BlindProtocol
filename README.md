@@ -1,21 +1,22 @@
-# Blind Protocol
+# Blind Protocol — Freebuff Handoff Pack
 
-Blind Protocol is an asymmetric co-op stealth game for one Hacker and up to three Field Agents. The current project is an unfinished greybox prototype. It has a Windows x64 candidate, but still needs a proper start menu, polished online room flow, pause/tutorial/display UI, remaining asset replacements, and human multiplayer acceptance.
+This pack is designed for a one-day Freebuff sprint. Copy these files into the root of the actual Unity repository, replacing the old `AGENTS.md` only after keeping a backup.
 
-## Project handoff
+## Files
 
-- [FINAL_PROJECT_REPORT.md](FINAL_PROJECT_REPORT.md) — consolidated phase history, actual validation evidence, current blockers, build details, and completion plan.
-- [TESTING_GUIDE.md](TESTING_GUIDE.md) — steps for testing the current interim candidate. The planned main menu and UI are not yet in that build.
-- [ASSET_REPLACEMENT_LIST.md](ASSET_REPLACEMENT_LIST.md) — remaining asset tracker and import guidance.
-- [ASSET_LICENSES.md](ASSET_LICENSES.md) — imported asset source and license register.
-- [GDD.md](GDD.md), [PHASE_1_SPEC.md](PHASE_1_SPEC.md), [ASSET_POLICY.md](ASSET_POLICY.md) — design, milestone, and asset constraints.
+- `AGENTS.md` — short, active project rules for Freebuff.
+- `DEVELOPMENT_PLAN.md` — prioritized one-day execution plan.
+- `IMPLEMENTED_STATUS.md` — reported implementation inventory; verify every item against live source before changing it.
+- `FREEBUFF_SETUP.md` — Windows/Desktop, skills, Unity MCP and plugin setup.
+- `FREEBUFF_PROJECT_SKILL.md` — content for one project-level skill, if the installed Freebuff version supports registering it.
+- `FREEBUFF_FIRST_PROMPT.md` — first Build-mode prompt to paste into Freebuff.
 
-## Current build
+## Recommended order
 
-The latest candidate was built on 2026-12-04 and is packaged at `Builds/BlindProtocol-Windows-20261204-160245.zip`. The player was not launched by the assistant. Treat it as an interim test candidate, not a finished game. See the consolidated report for receipt and hashes.
+1. Back up current project files and inspect `git status`.
+2. Copy the six handoff documents plus this README into the actual Unity project root. Preserve the other original reports and files.
+3. Open the Unity project and Freebuff Desktop; enable project instructions so `AGENTS.md` is loaded.
+4. Follow `FREEBUFF_SETUP.md` to register the project skill and connect Unity MCP. Do not install unrelated plugins.
+5. Paste `FREEBUFF_FIRST_PROMPT.md` in Freebuff Build mode.
 
-The project uses Unity 6000.5.6f1. The build scene is `Assets/Scenes/SampleScene.unity`; gameplay is generated at runtime. Building does not launch the game.
-
-## Current multiplayer decision
-
-Use online room codes through the existing Relay/NGO path. Host is Hacker. Two total players use the short mission; three or four use the full mission. LAN/IP joining is outside current scope. Multiplayer remains unaccepted until real online tests pass.
+The pack is not the Unity project itself and does not contain scripts/assets. It is based on the seven Markdown documents supplied for this review. It does not claim to have inspected the live C# source tree.

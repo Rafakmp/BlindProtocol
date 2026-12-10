@@ -18,6 +18,7 @@ namespace BlindProtocol.UI
         private const string ScaleKey = "bp.settings.textScale";
         private const string ContrastKey = "bp.settings.highContrast";
         private const string SubtitlesKey = "bp.settings.subtitles";
+        private const string DisplayKey = "bp.settings.displayMode";
         private PrototypeGameManager manager;
         private AgentController agent;
         private GameObject panel;
@@ -38,12 +39,16 @@ namespace BlindProtocol.UI
         private float textScale;
         private bool highContrast;
         private bool subtitles;
+        private int displayMode;
+        private TextMeshProUGUI displayStatus;
         private GameplayControl? rebinding;
         private float rebindDeadline;
         private int rebindStartFrame;
         private TextMeshProUGUI bindingStatus;
         private readonly Dictionary<GameplayControl, TextMeshProUGUI> bindingLabels = new();
 
+        public bool IsOpen => panel != null && panel.activeSelf;
+        public void OpenMenu() => SetOpen(true);
         public bool SubtitlesEnabled => subtitles;
         public bool HighContrastEnabled => highContrast;
         public float TextScale => textScale;
@@ -58,9 +63,31 @@ namespace BlindProtocol.UI
             textScale = SafeValue(PlayerPrefs.GetFloat(ScaleKey, 1f), 1f, 1.4f, 1f);
             highContrast = PlayerPrefs.GetInt(ContrastKey, 0) != 0;
             subtitles = PlayerPrefs.GetInt(SubtitlesKey, 1) != 0;
+            displayMode = Mathf.Clamp(PlayerPrefs.GetInt(DisplayKey, 0), 0, 1);
             agent.ApplyLookSettings(sensitivity, invertY);
             AudioListener.volume = volume;
             Build();
+            ApplyDisplayMode();
+        }
+
+        private void SetDisplay(int mode)
+        {
+            displayMode = Mathf.Clamp(mode, 0, 1);
+            PlayerPrefs.SetInt(DisplayKey, displayMode);
+            PlayerPrefs.Save();
+            ApplyDisplayMode();
+            if (displayStatus != null) displayStatus.text = DisplayLabel();
+        }
+
+        private string DisplayLabel() => "Display: " + (displayMode == 0 ? "Fullscreen" : "Windowed small (1280x720)");
+
+        private void ApplyDisplayMode()
+        {
+            if (Application.isEditor) return;
+            if (displayMode == 0)
+                Screen.SetResolution(Screen.currentResolution.width, Screen.currentResolution.height, FullScreenMode.FullScreenWindow);
+            else
+                Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
         }
 
         private static float SafeValue(float value, float min, float max, float fallback) =>
@@ -166,6 +193,9 @@ namespace BlindProtocol.UI
             AddButton("Text size", () => { textScale = textScale >= 1.4f ? 1f : textScale + .2f; Apply(); });
             AddButton("High contrast markers", () => { highContrast = !highContrast; Apply(); });
             AddButton("Subtitles / event captions", () => { subtitles = !subtitles; Apply(); });
+            AddButton("Display: fullscreen", () => SetDisplay(0));
+            AddButton("Display: windowed small (1280x720)", () => SetDisplay(1));
+            displayStatus = AddText(DisplayLabel(), 18, 28);
             AddButton("Next mission difficulty", () =>
             {
                 PlayerPrefs.SetInt(MissionConfiguration.DifficultyKey, ((int)MissionConfiguration.Selected + 1) % 3);

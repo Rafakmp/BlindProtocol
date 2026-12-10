@@ -20,6 +20,7 @@ namespace BlindProtocol.Tests
         public IEnumerator FreshMission()
         {
             yield return UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("SampleScene");
+            M1LabBootstrap.SuppressMainMenu = true; // Boot menu would freeze time and block Agent input for gameplay tests.
             M1LabBootstrap.EnsureBuilt();
             Object.FindAnyObjectByType<PrototypeGameManager>().ConfigureMission(2); // Existing full-loop tests simulate the second Agent identity.
             yield return null;
@@ -134,7 +135,7 @@ namespace BlindProtocol.Tests
             Assert.That(scroll,Is.Not.Null);
             Assert.That(scroll.viewport.rect.width,Is.GreaterThan(100));
             Assert.That(scroll.content.rect.height,Is.GreaterThan(300));
-            Assert.That(Object.FindObjectsByType<EventSystem>(FindObjectsSortMode.None).Length,Is.EqualTo(1));
+            Assert.That(Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude).Length,Is.EqualTo(1));
             foreach(Button button in scroll.content.GetComponentsInChildren<Button>())
             {
                 Assert.That(button.GetComponent<RectTransform>().rect.height,Is.GreaterThan(20),button.name);

@@ -20,7 +20,9 @@ $logPath = Join-Path $projectRoot ('Logs/' + $BuildLabel + '-build.log')
     --no-tail --timeout 1200 --format json --non-interactive
 if ($LASTEXITCODE -ne 0) { throw "Unity build failed with exit code $LASTEXITCODE. Inspect $logPath." }
 Copy-Item -LiteralPath (Join-Path $projectRoot 'TESTING_GUIDE.md') -Destination (Join-Path $buildRoot 'TESTING_GUIDE.md') -Force
-Copy-Item -LiteralPath (Join-Path $projectRoot 'FINAL_PROJECT_REPORT.md') -Destination (Join-Path $buildRoot 'FINAL_PROJECT_REPORT.md') -Force
+if (Test-Path -LiteralPath (Join-Path $projectRoot 'FINAL_PROJECT_REPORT.md')) {
+    Copy-Item -LiteralPath (Join-Path $projectRoot 'FINAL_PROJECT_REPORT.md') -Destination (Join-Path $buildRoot 'FINAL_PROJECT_REPORT.md') -Force
+}
 Copy-Item -LiteralPath (Join-Path $projectRoot 'ASSET_LICENSES.md') -Destination (Join-Path $buildRoot 'ASSET_LICENSES.md') -Force
 if (Test-Path -LiteralPath (Join-Path $projectRoot 'PHASE_5_ACCEPTANCE.md')) {
     Copy-Item -LiteralPath (Join-Path $projectRoot 'PHASE_5_ACCEPTANCE.md') -Destination (Join-Path $buildRoot 'PHASE_5_ACCEPTANCE.md') -Force

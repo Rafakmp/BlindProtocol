@@ -80,6 +80,9 @@ namespace BlindProtocol.Core
         private readonly List<PrototypeCamera> cameras = new();
         private readonly Dictionary<Color, Material> generatedMaterials = new();
         public event Action<string> Feedback;
+        public event Action MissionRestarted;
+        public bool OfflineLocalTools => MultiplayerSessionController.Instance == null
+            || (!MultiplayerSessionController.Instance.HasSession && !MultiplayerSessionController.Instance.IsBusy);
         private string message = "Request the Intake terminal. Coordinate with the Hacker. F1: mission briefing.";
         private string fieldMessage
         {
@@ -240,9 +243,15 @@ namespace BlindProtocol.Core
         private void Update()
         {
             Keyboard keyboard = Keyboard.current;
-            if (!MenuOpen && keyboard != null && keyboard.tabKey.wasPressedThisFrame && (MultiplayerSessionController.Instance == null || !MultiplayerSessionController.Instance.IsOnline))
+            bool online = MultiplayerSessionController.Instance?.IsOnline == true;
+            if (keyboard != null && LocalRoleRules.CanToggleHackerView(online, MenuOpen) && keyboard.tabKey.wasPressedThisFrame)
             {
                 ToggleHackerView();
+            }
+            if (keyboard != null && OfflineLocalTools && !MenuOpen && !GameplayInput.Capturing
+                && BlindProtocol.Player.GameplayInput.SuppressShortcuts == false && keyboard.f9Key.wasPressedThisFrame)
+            {
+                RestartShortMission();
             }
             if (keyboard != null && CarryingChemical && GameplayInput.Pressed(GameplayControl.DropContainer))
             {
@@ -271,10 +280,75 @@ namespace BlindProtocol.Core
 
         public void ToggleHackerView()
         {
+            if (MultiplayerSessionController.Instance?.HasSession == true)
+            {
+                fieldMessage = "Online roles are fixed. Only offline short missions switch roles.";
+                return;
+            }
+            SetHackerView(!HackerView);
+        }
+
+        public void SetHackerView(bool hacker)
+        {
             if (MultiplayerSessionController.Instance?.HasSession == true) return;
-            HackerView = !HackerView;
-            fieldMessage = HackerView ? "Local Hacker test mode." : "Field Agent mode.";
+            HackerView = hacker;
+            fieldMessage = hacker
+                ? "HACKER MODE // Press Tab to return to the Field Agent."
+                : "FIELD AGENT MODE // Press Tab to open the Hacker tools.";
             RefreshInputOwnership();
+        }
+
+        public TerminalPhase GetTerminalPhase(PrototypeComputer computer)
+        {
+            if (computer == null) return TerminalPhase.NotRequired;
+            bool requested = hackingQueueState.Pending.Any(request => request.ComputerId == computer.Id);
+            return TerminalStateRules.Phase(IsRequiredComputer(computer.Id), computer.Completed, ActiveHack == computer, requested);
+        }
+
+        public int GetQueuePosition(string computerId)
+        {
+            for (int index = 0; index < hackingQueueState.Pending.Count; index++)
+                if (hackingQueueState.Pending[index].ComputerId == computerId) return index + 1;
+            return 0;
+        }
+
+        // One description drives the agent prompt, the HUD and the tutorial text.
+        public string DescribeChemicalStation(PrototypeChemicalStation station)
+        {
+            if (station == null) return string.Empty;
+            if (!IsRequiredChemical(station.Id))
+                return station.DisplayName + (Plan.Variant == MissionVariant.Short ? " // FULL MISSION ONLY" : " // NOT REQUIRED IN THIS MISSION");
+            if (station.Completed) return station.DisplayName + " // DELIVERED // OBJECTIVE COMPLETE";
+            if (station.InTransit) return station.DisplayName + " // CONTAINER IN TRANSIT // DELIVER AT DISPATCH";
+            if (station.ReadyToCarry) return "[" + BlindProtocol.Player.GameplayInput.Label(BlindProtocol.Player.GameplayControl.Interact) + "] CARRY CONTAINER // " + station.DisplayName;
+            if (station.AwaitingInput)
+                return station.DisplayName + " // AUTHORIZED // " + chemicalState.GetInputProgress(station.Id) + " OF " + chemicalState.GetRecipe(station.Id).Count + " REAGENTS ENTERED";
+            if (station.WaitingForHacker) return station.DisplayName + " // SYNTHESIS REQUEST PENDING // HACKER MUST AUTHORIZE";
+            if (!station.Unlocked) return station.DisplayName + " // LOCKED // SPECIAL REAGENT NEEDS THE TWO-AGENT SWITCH";
+            return "[" + BlindProtocol.Player.GameplayInput.Label(BlindProtocol.Player.GameplayControl.Interact) + "] REQUEST SYNTHESIS // " + station.DisplayName;
+        }
+
+        // Developer reset for the offline short mission. Online matches keep their state.
+        public bool RestartShortMission()
+        {
+            if (!OfflineLocalTools)
+            {
+                fieldMessage = "Mission restart is offline only. Leave the online session first.";
+                return false;
+            }
+            CharacterController body = Agent.GetComponent<CharacterController>();
+            body.enabled = false;
+            Agent.transform.position = Layout.AgentSpawn;
+            Agent.transform.rotation = Quaternion.Euler(0f, 0f, 0f);
+            body.enabled = true;
+            Agent.ApplyAuthoritativeCorrection(Layout.AgentSpawn);
+            ConfigureMission(1);
+            HackerView = false;
+            SelectedCameraIndex = 0;
+            RefreshInputOwnership();
+            fieldMessage = "SHORT MISSION RESTARTED // Request the Intake hack. Tab opens the Hacker tools.";
+            MissionRestarted?.Invoke();
+            return true;
         }
 
         private readonly HashSet<object> menuOwners = new();
@@ -412,16 +486,31 @@ namespace BlindProtocol.Core
 
         public void RequestHack(PrototypeComputer computer, string agentId = null)
         {
-            if (computer == null || !IsRequiredComputer(computer.Id)) return;
+            if (computer == null) return;
             if (MultiplayerSessionController.Instance?.TryRouteAgentCommand(MultiplayerCommandType.RequestHack, computer.Id) == true) return;
-            if (!hackingQueueState.Request(computer.Id, agentId ?? AgentId)) return;
+            TerminalPhase phase = GetTerminalPhase(computer);
+            if (!TerminalStateRules.CanRequest(phase))
+            {
+                fieldMessage = TerminalStateRules.Rejection(phase, computer.DisplayName);
+                return;
+            }
+            if (!hackingQueueState.Request(computer.Id, agentId ?? AgentId))
+            {
+                fieldMessage = TerminalStateRules.Rejection(phase, computer.DisplayName);
+                if (string.IsNullOrWhiteSpace(fieldMessage))
+                {
+                    fieldMessage = computer.DisplayName + " request was not accepted by the hack queue.";
+                }
+                return;
+            }
             computer.Queued = true;
-            fieldMessage = computer.DisplayName + " sent hacking request.";
+            fieldMessage = computer.DisplayName + " request queued. Tab to Hacker view and press START on it.";
         }
 
         public void PrioritizeHack(PrototypeComputer computer)
         {
-            if (hackingQueueState.Prioritize(computer.Id)) fieldMessage = computer.DisplayName + " moved to top priority.";
+            if (hackingQueueState.Prioritize(computer.Id)) fieldMessage = computer.DisplayName + " moved to the top of the queue.";
+            else fieldMessage = computer.DisplayName + " has no pending request to prioritize.";
         }
 
         public void CancelPendingHack(PrototypeComputer computer)
@@ -476,11 +565,30 @@ namespace BlindProtocol.Core
 
         public void StartChemical(PrototypeChemicalStation station)
         {
-            if (station == null || !IsRequiredChemical(station.Id)) return;
+            if (station == null) return;
             if (MultiplayerSessionController.Instance?.TryRouteAgentCommand(MultiplayerCommandType.StartChemical, station.Id) == true) return;
-            if (!chemicalState.RequestSynthesis(station.Id)) return;
+            if (!IsRequiredChemical(station.Id))
+            {
+                fieldMessage = station.DisplayName + " is not a target in this mission.";
+                return;
+            }
+            if (station.Completed) { fieldMessage = station.DisplayName + " is already delivered."; return; }
+            if (station.InTransit) { fieldMessage = station.DisplayName + " container is already in transit."; return; }
+            if (station.ReadyToCarry) { fieldMessage = station.DisplayName + " is ready. Interact to carry it."; return; }
+            if (station.AwaitingInput) { fieldMessage = station.DisplayName + " is authorized. Enter the reagent sequence."; return; }
+            if (station.WaitingForHacker) { fieldMessage = station.DisplayName + " request is already pending."; return; }
+            if (!station.Unlocked)
+            {
+                fieldMessage = station.DisplayName + " is locked. The special reagent needs the two-Agent switch.";
+                return;
+            }
+            if (!chemicalState.RequestSynthesis(station.Id))
+            {
+                fieldMessage = station.DisplayName + " synthesis request was not accepted.";
+                return;
+            }
             station.WaitingForHacker = true;
-            fieldMessage = station.DisplayName + " request sent. Hacker selects sequence.";
+            fieldMessage = station.DisplayName + " request sent. Tab to Hacker view and authorize it.";
         }
 
         public int GetChemicalInputProgress(string id) => UseRemoteState
@@ -497,12 +605,19 @@ namespace BlindProtocol.Core
             if (!chemicalState.AuthorizeSynthesis(station.Id)) return;
             station.WaitingForHacker = false;
             station.AwaitingInput = true;
-            fieldMessage = station.DisplayName + " authorized. Agent must enter the reagent sequence.";
+            fieldMessage = station.DisplayName + " authorized. Read the sequence, then enter the reagents as the Field Agent.";
         }
 
         public IReadOnlyList<ChemicalReagent> GetRecipeForHacker(PrototypeChemicalStation station) => HackerView
             ? chemicalState.GetRecipe(station.Id)
             : Array.Empty<ChemicalReagent>();
+
+        // Offline training shows the sequence; online keeps the Hacker-only asymmetry.
+        public IReadOnlyList<ChemicalReagent> GetRecipeForTraining(PrototypeChemicalStation station) => station == null || !OfflineLocalTools
+            ? Array.Empty<ChemicalReagent>()
+            : chemicalState.GetRecipe(station.Id);
+
+        public void Announce(string text) => fieldMessage = text ?? string.Empty;
 
         public void SubmitChemicalInput(PrototypeChemicalStation station, ChemicalReagent reagent)
         {

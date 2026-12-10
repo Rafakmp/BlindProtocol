@@ -31,6 +31,7 @@ namespace BlindProtocol.UI
         private TMPro.TextMeshProUGUI cameraStatus;
         private UnityEngine.UI.RawImage cameraImage;
         private HackerMapGraphic mapGraphic;
+        private TextMeshProUGUI roleText;
         private readonly Dictionary<PrototypeDoor, ButtonBinding> doorButtons = new();
         private readonly Dictionary<PrototypeComputer, ButtonBinding> computerButtons = new();
         private readonly Dictionary<PrototypeComputer, ButtonBinding> priorityButtons = new();
@@ -122,8 +123,18 @@ namespace BlindProtocol.UI
             }
             flashlightStatus = CreateText("FlashlightStatus", FieldPanel.transform, 22f, TextAlignmentOptions.TopRight,
                 new Vector2(.72f, 1f), Vector2.one, new Vector2(0f, -55f), new Vector2(-24f, -20f));
-            prompt = CreateText("InteractionPrompt", FieldPanel.transform, 24f, TextAlignmentOptions.Center,
-                new Vector2(.3f, .42f), new Vector2(.7f, .5f), Vector2.zero, Vector2.zero);
+            prompt = CreateText("InteractionPrompt", FieldPanel.transform, 26f, TextAlignmentOptions.Center,
+                new Vector2(.24f, .44f), new Vector2(.76f, .5f), Vector2.zero, Vector2.zero);
+            prompt.fontStyle = FontStyles.Bold;
+            prompt.outlineWidth = .18f;
+            prompt.outlineColor = new Color(.01f, .03f, .04f, 1f);
+            roleText = CreateText("RoleBanner", FieldPanel.transform, 21f, TextAlignmentOptions.MidlineLeft,
+                new Vector2(.02f, .115f), new Vector2(.36f, .16f), Vector2.zero, Vector2.zero);
+            CreateButton("SwitchRole", FieldPanel.transform,
+                LocalRoleRules.RoleHint(false), () => manager.SetHackerView(true),
+                new Vector2(.02f, .02f), new Vector2(.3f, .09f)).Label.fontSize = 17f;
+            CreateButton("RestartMission", FieldPanel.transform, "F9: RESTART SHORT MISSION", () => manager.RestartShortMission(),
+                new Vector2(.31f, .02f), new Vector2(.48f, .09f)).Label.fontSize = 16f;
             helpPanel = CreatePanel("MissionBriefing", FieldPanel.transform, new Color(.015f,.035f,.05f,.94f),
                 new Vector2(.71f,.1f),new Vector2(.98f,.84f),Vector2.zero,Vector2.zero);
             briefing = CreateText("Briefing",helpPanel.transform,22,TextAlignmentOptions.TopLeft,Vector2.zero,Vector2.one,new Vector2(18,18),new Vector2(-18,-18));
@@ -135,7 +146,11 @@ namespace BlindProtocol.UI
         {
             HackerPanel = CreatePanel("HackerPanel", parent, new Color(.015f, .035f, .05f, .98f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             hackerHeader = CreateText("Header", HackerPanel.transform, 30f, TextAlignmentOptions.MidlineLeft,
-                new Vector2(.02f, .93f), new Vector2(.98f, .99f), Vector2.zero, Vector2.zero);
+                new Vector2(.02f, .93f), new Vector2(.7f, .99f), Vector2.zero, Vector2.zero);
+            CreateButton("BackToAgent", HackerPanel.transform, "TAB: FIELD AGENT", () => manager.SetHackerView(false),
+                new Vector2(.71f, .935f), new Vector2(.84f, .99f)).Label.fontSize = 16f;
+            CreateButton("HackerRestart", HackerPanel.transform, "F9: RESTART", () => manager.RestartShortMission(),
+                new Vector2(.855f, .935f), new Vector2(.98f, .99f)).Label.fontSize = 16f;
 
             GameObject mapPanel = CreatePanel("TacticalMap", HackerPanel.transform, new Color(.03f, .08f, .1f, 1f),
                 new Vector2(.02f, .35f), new Vector2(.66f, .92f), Vector2.zero, Vector2.zero);
@@ -209,10 +224,9 @@ namespace BlindProtocol.UI
             CreateStretchButton("Agent2Left", simulationRow.transform, "SIM A2: CONSOLE A", () => manager.SimulateSecondAgentConsole(true), 0f, .49f);
             CreateStretchButton("Agent2Right", simulationRow.transform, "SIM A2: CONSOLE B", () => manager.SimulateSecondAgentConsole(false), .51f, 1f);
 
-            missionLegend = CreateText("Legend", HackerPanel.transform, 17f, TextAlignmentOptions.BottomLeft,
-                new Vector2(.42f, .03f), new Vector2(.66f, .32f), Vector2.zero, Vector2.zero);
-            missionLegend.text =
-                "MISSION: three terminals, three reagents, then extraction.\n\nMAP SHAPES: Agent square + facing / guard diamond + facing\nterminal square / synthesis diamond / camera bar / extraction cross\nHollow door = open; hollow objective = delivered/completed. Read guard states at right.\n\nScroll the right panel. Deck is level +3m.\nTab: offline Agent / F1: briefing / F8: sessions / F10: settings";
+            missionLegend = CreateText("Legend", HackerPanel.transform, 16f, TextAlignmentOptions.BottomLeft,
+                new Vector2(.41f, .03f), new Vector2(.67f, .32f), Vector2.zero, Vector2.zero);
+            missionLegend.color = new Color(.72f, .84f, .9f);
         }
 
         private void Refresh()
@@ -220,6 +234,8 @@ namespace BlindProtocol.UI
             FieldPanel.SetActive(!manager.HackerView);
             HackerPanel.SetActive(manager.HackerView);
             simulationRow.SetActive(manager.Plan.RequiresTwoAgents && MultiplayerSessionController.Instance?.HasSession != true);
+            roleText.text = LocalRoleRules.RoleLabel(manager.HackerView) + " // OFFLINE DUAL ROLE";
+            roleText.color = manager.HackerView ? new Color(.4f, .9f, 1f) : new Color(.45f, 1f, .6f);
             if (manager.HackerView) RefreshHacker(); else RefreshField();
         }
 
@@ -229,18 +245,47 @@ namespace BlindProtocol.UI
             briefing.text = $"FIELD BRIEFING // CURRENT KEYS\n\n1. Request three terminal hacks with {interactKey}. The Hacker processes them.\n\n2. Request synthesis at Analysis and Bioprocess. The Hacker authorizes and reads the recipe.\n\n3. Enter reagents: {GameplayInput.Label(GameplayControl.Alpha)} Alpha / {GameplayInput.Label(GameplayControl.Beta)} Beta / {GameplayInput.Label(GameplayControl.Gamma)} Gamma. Wrong input resets progress.\n\n4. Carry containers to Dispatch. WALK. Sprint, impacts and {GameplayInput.Label(GameplayControl.DropContainer)} break them.\n\n5. Two distinct Agents synchronize the containment consoles, then synthesize the special reagent.\n\n6. Finish objectives and extract during Red Alert.\n\nMove: {GameplayInput.Label(GameplayControl.Forward)}/{GameplayInput.Label(GameplayControl.Left)}/{GameplayInput.Label(GameplayControl.Backward)}/{GameplayInput.Label(GameplayControl.Right)}\nSprint: {GameplayInput.Label(GameplayControl.Sprint)} / Crouch: {GameplayInput.Label(GameplayControl.Crouch)} or {GameplayInput.Label(GameplayControl.AlternateCrouch)}\nFlashlight: {GameplayInput.Label(GameplayControl.Flashlight)}\nTab: offline Hacker / F8: sessions\nF10: settings and key bindings / F1: briefing";
             string escape = manager.EscapeActive && !manager.EscapeComplete ? "\nRED ALERT: finish objectives and reach extraction." : string.Empty;
             if (!manager.Plan.RequiresTwoAgents)
-                briefing.text = $"SHORT MISSION // ONE FIELD AGENT\n\n1. Visit Intake and Archive terminals. Press {interactKey} to request each hack. Tab opens Hacker tools; select START.\n\n2. At Analysis, request synthesis with {interactKey}. The Hacker authorizes it and reads the recipe.\n\n3. Enter {GameplayInput.Label(GameplayControl.Alpha)} Alpha / {GameplayInput.Label(GameplayControl.Beta)} Beta / {GameplayInput.Label(GameplayControl.Gamma)} Gamma in the displayed order.\n\n4. Pick up the container with {interactKey}. Walk it to Dispatch; sprinting and impacts break it. Deliver with {interactKey}.\n\n5. Finish both hacks and delivery. Red Alert begins. Interact at Dispatch again to extract.\n\nNo biometric switch, Bioprocess or containment reagent is needed.\n\nTab: offline Hacker / F10: settings and keys\nF8: sessions / F1: hide briefing";
+                briefing.text = $"SHORT MISSION // ONE PLAYER, BOTH ROLES\n\n1. Visit Intake and Archive terminals. Press {interactKey} to request each hack.\n\n2. Press Tab for the Hacker tools. Press START on a queued terminal and wait for completion.\n\n3. At Analysis, request synthesis with {interactKey}. Authorize it in Hacker view and read the recipe.\n\n4. Back as the Field Agent, enter the reagents: {GameplayInput.Label(GameplayControl.Alpha)} Alpha / {GameplayInput.Label(GameplayControl.Beta)} Beta / {GameplayInput.Label(GameplayControl.Gamma)} Gamma.\n\n5. Pick up the container with {interactKey}. Walk it to Dispatch; sprinting and impacts break it. Deliver with {interactKey}.\n\n6. Finish both hacks and the delivery. Red Alert begins. Interact at Dispatch again to extract.\n\nNot in this mission: Bioprocess, the containment reagent and the two-Agent biometric switch. They need the full mission.\n\nTab: Field Agent / Hacker     F9: restart short mission\nF10: settings and keys / F8: sessions / F1: hide briefing";
             if (manager.EscapeComplete) escape = "\nESCAPE COMPLETE";
             string cargo = manager.CarryingChemical ? $"\nFRAGILE CARGO // WALK. Sprint, impact or {GameplayInput.Label(GameplayControl.DropContainer)} destroys it." : string.Empty;
             string security = manager.RedAlert ? "RED ALERT" : manager.Alert >= 65 ? "ACTIVE SEARCH" : manager.Alert >= 30 ? "SUSPICIOUS" : "QUIET";
-            fieldStatus.text = $"FIELD AGENT // {manager.CurrentArea} // {manager.DifficultyName} // SECURITY: {security}\n" + manager.FieldMessage + cargo + escape + "\nF1 briefing / F8 sessions / F10 settings";
+            fieldStatus.text = $"FIELD AGENT // {manager.CurrentArea} // {manager.DifficultyName} // SECURITY: {security}\n" + manager.FieldMessage + cargo + escape + "\nF1 briefing / Tab Hacker tools / F9 restart / F10 settings";
             flashlightStatus.text = flashlight != null && flashlight.IsOn ? "FLASHLIGHT ON" : "FLASHLIGHT OFF";
             prompt.text = interaction != null ? interaction.CurrentPrompt : string.Empty;
+            prompt.color = PromptColor();
+        }
+
+        private Color PromptColor()
+        {
+            PrototypeInteractable target = interaction != null ? interaction.CurrentTarget : null;
+            if (target == null) return new Color(.7f, .8f, .86f);
+            switch (target)
+            {
+                case PrototypeComputer computer:
+                    return manager.GetTerminalPhase(computer) switch
+                    {
+                        TerminalPhase.Complete => new Color(.45f, 1f, .6f),
+                        TerminalPhase.Processing => new Color(.4f, .9f, 1f),
+                        TerminalPhase.Requested => new Color(1f, .82f, .35f),
+                        TerminalPhase.NotRequired => new Color(.6f, .66f, .7f),
+                        _ => Color.white
+                    };
+                case PrototypeChemicalStation station:
+                    if (station.Completed) return new Color(.45f, 1f, .6f);
+                    if (station.ReadyToCarry || station.Unlocked) return new Color(1f, .82f, .35f);
+                    return new Color(.6f, .66f, .7f);
+                case PrototypeDoor:
+                    return new Color(1f, .82f, .35f);
+                case PrototypeExtraction:
+                    return manager.CarryingChemical || manager.MissionComplete ? new Color(.45f, 1f, .6f) : new Color(.6f, .66f, .7f);
+                default:
+                    return new Color(.7f, .8f, .86f);
+            }
         }
 
         private void RefreshHacker()
         {
-            missionLegend.text = $"{manager.Plan.Variant.ToString().ToUpperInvariant()} MISSION: {manager.RequiredPcs} terminals, {manager.RequiredChemicals} reagents, then extraction.\n\nAgent: square + facing / guard: diamond + facing\nTerminal: square / synthesis: diamond / camera: bar / extraction: cross\nHollow door: open / hollow objective: complete\n\n{(manager.Plan.RequiresTwoAgents ? "Two distinct Field Agents synchronize biometrics." : "No biometric switch required. Containment objectives inactive.")}\n\nTab: offline Agent / F10: settings";
+            missionLegend.text = $"{manager.Plan.Variant.ToString().ToUpperInvariant()} MISSION: {manager.RequiredPcs} terminals, {manager.RequiredChemicals} reagents, then extraction.\n\nAgent: square + facing / guard: diamond + facing\nTerminal: square / synthesis: diamond / camera: bar / extraction: cross\nHollow door: open / hollow objective: complete\n\n{(manager.Plan.RequiresTwoAgents ? "Two distinct Field Agents synchronize biometrics." : "Short mission: no biometric switch. Bioprocess and containment are inactive.")}\n\nTab: Field Agent / F9: restart / F10: settings";
             hackerHeader.text = manager.EscapeComplete ? "HACKER // ESCAPE COMPLETE"
                 : manager.EscapeActive ? "HACKER // RED ALERT ESCAPE // GUIDE AGENTS TO EXTRACTION"
                 : "HACKER TACTICAL INTERFACE // Tab: Field Agent";
@@ -255,25 +300,41 @@ namespace BlindProtocol.UI
                 binding.Button.interactable = wait <= 0 && !manager.EscapeComplete;
             }
 
-            foreach ((PrototypeComputer computer, ButtonBinding binding) in computerButtons)
+                        foreach ((PrototypeComputer computer, ButtonBinding binding) in computerButtons)
             {
-                HackingRequest pending = FindPending(computer.Id);
-                bool active = manager.ActiveHack == computer;
-                binding.Button.interactable = active || pending != null;
-                binding.Label.text = !manager.IsRequiredComputer(computer.Id) ? computer.DisplayName + " // NOT REQUIRED"
-                    : computer.Completed ? computer.DisplayName + " COMPLETE"
-                    : active ? $"CANCEL {computer.DisplayName} {manager.ActiveHackProgress * 100f:0}% RISK {manager.ActiveHackRisk:0}"
-                    : pending != null ? $"START {computer.DisplayName} // #{QueuePosition(computer.Id)}" : computer.DisplayName + " // NEEDS AGENT";
-                priorityButtons[computer].Button.interactable = pending != null;
+                TerminalPhase phase = manager.GetTerminalPhase(computer);
+                binding.Button.interactable = phase == TerminalPhase.Requested || phase == TerminalPhase.Processing;
+                binding.Label.text = phase switch
+                {
+                    TerminalPhase.NotRequired => computer.DisplayName + " // NOT REQUIRED",
+                    TerminalPhase.Complete => computer.DisplayName + " // HACKED",
+                    TerminalPhase.Processing => $"CANCEL {computer.DisplayName} // {manager.ActiveHackProgress * 100f:0}% RISK {manager.ActiveHackRisk:0}",
+                    TerminalPhase.Requested => $"START {computer.DisplayName} // QUEUED {QueuePosition(computer.Id)}",
+                    _ => computer.DisplayName + " // WAITING FOR FIELD AGENT"
+                };
+                binding.Label.color = phase switch
+                {
+                    TerminalPhase.Complete => new Color(.45f, 1f, .6f),
+                    TerminalPhase.Processing => new Color(.4f, .9f, 1f),
+                    TerminalPhase.Requested => new Color(1f, .82f, .35f),
+                    _ => new Color(.62f, .7f, .76f)
+                };
+                priorityButtons[computer].Button.interactable = phase == TerminalPhase.Requested;
             }
 
             foreach ((PrototypeChemicalStation station, ButtonBinding binding) in chemicalButtons)
             {
                 binding.Button.interactable = station.WaitingForHacker;
-                binding.Label.text = !manager.IsRequiredChemical(station.Id) ? station.DisplayName + " // NOT REQUIRED" : station.AwaitingInput
-                    ? station.DisplayName + " // " + string.Join("-", manager.GetRecipeForHacker(station))
+                binding.Label.text = !manager.IsRequiredChemical(station.Id) ? station.DisplayName + " // NOT REQUIRED"
                     : station.WaitingForHacker ? "AUTHORIZE " + station.DisplayName
-                    : station.Completed ? station.DisplayName + " DELIVERED" : station.DisplayName + (station.Unlocked ? " READY" : " LOCKED");
+                    : station.AwaitingInput ? station.DisplayName + " // AGENT ENTERING REAGENTS"
+                    : station.ReadyToCarry ? station.DisplayName + " // READY TO CARRY"
+                    : station.InTransit ? station.DisplayName + " // IN TRANSIT"
+                    : station.Completed ? station.DisplayName + " // DELIVERED"
+                    : station.DisplayName + (station.Unlocked ? " // REQUEST SYNTHESIS AS AGENT" : " // LOCKED");
+                binding.Label.color = station.Completed ? new Color(.45f, 1f, .6f)
+                    : station.WaitingForHacker ? new Color(1f, .82f, .35f)
+                    : new Color(.62f, .7f, .76f);
             }
 
             RefreshCamera();

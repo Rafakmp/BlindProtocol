@@ -26,6 +26,7 @@ namespace BlindProtocol.UI
         private UnityEngine.UI.Button copyCodeButton;
         private Sprite buttonSprite;
         private float copyFeedbackUntil;
+        private MultiplayerSessionPhase? lastPhase;
 
         public void Initialize(MultiplayerSessionController sessionController)
         {
@@ -41,6 +42,14 @@ namespace BlindProtocol.UI
             if (!BlindProtocol.Player.GameplayInput.SuppressShortcuts && Keyboard.current?.f8Key.wasPressedThisFrame == true
                 && (panel.activeSelf || BlindProtocol.Core.PrototypeGameManager.Instance?.MenuOpen != true))
                 SetVisible(!panel.activeSelf);
+            // The lobby gets out of the way when the match starts and comes back for a rematch.
+            MultiplayerSessionPhase? phase = controller.HasSession ? controller.AuthoritySnapshot?.Phase : null;
+            if (phase != lastPhase)
+            {
+                if (lastPhase == MultiplayerSessionPhase.Lobby && phase == MultiplayerSessionPhase.Running) SetVisible(false);
+                else if (phase == MultiplayerSessionPhase.Lobby && lastPhase != null) SetVisible(true);
+                lastPhase = phase;
+            }
             if (!panel.activeSelf) return;
             if (!controller.HasSession)
             {
@@ -66,10 +75,12 @@ namespace BlindProtocol.UI
             string missionName = connected >= 3 ? "FULL MISSION — 3 terminals, 3 reagents, biometric switch"
                 : connected == 2 ? "SHORT MISSION — 2 terminals, 1 reagent, extraction"
                 : "MISSION SIZE — chosen from the player count at start";
-            mission.text = hasCode ? missionName : string.Empty;
+            mission.text = hasCode ? $"PLAYERS {connected}/{AuthoritativeSessionState.MaximumPlayers}\n{missionName}" : string.Empty;
 
             bool lobby = controller.AuthoritySnapshot?.Phase == MultiplayerSessionPhase.Lobby;
-            readyButton.gameObject.SetActive(controller.IsOnline && lobby && !controller.IsHost);
+            // The host readies up too: the match starts only when every connected player is ready.
+            readyButton.gameObject.SetActive(controller.IsOnline && lobby);
+            readyButton.GetComponentInChildren<TextMeshProUGUI>().text = controller.LocalPlayerReady ? "CANCEL READY" : "READY";
             startButton.gameObject.SetActive(controller.IsHost && lobby);
             startButton.interactable = controller.CanStart;
             leaveButton.gameObject.SetActive(controller.HasSession);
@@ -77,8 +88,8 @@ namespace BlindProtocol.UI
             reconnectButton.gameObject.SetActive(controller.IsDisconnected);
             requirements.text = !controller.IsOnline ? string.Empty
                 : controller.IsHost
-                    ? (controller.CanStart ? "All players are ready. Start the match." : "START NEEDS: at least one Field Agent connected and ready.")
-                    : "Waiting for the Hacker to start the match.";
+                    ? (controller.CanStart ? "All players are ready. Start the match." : "START NEEDS: a Field Agent connected, and everyone (you too) READY.")
+                    : "Press READY, then wait for the Hacker to start the match.";
         }
 
         private void SetVisible(bool visible)

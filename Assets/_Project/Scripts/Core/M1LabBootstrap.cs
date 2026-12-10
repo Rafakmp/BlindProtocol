@@ -17,6 +17,9 @@ namespace BlindProtocol.Core
         // PlayMode tests drive the Agent directly; they keep the boot menu closed.
         public static bool SuppressMainMenu { get; set; }
 
+        // "-bp-benchmark" is for local frame-time measurement: no menus and no frame cap.
+        public static bool Benchmarking => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-bp-benchmark") >= 0;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetLoadClock()
         {
@@ -28,7 +31,7 @@ namespace BlindProtocol.Core
         public static void EnsureBuilt()
         {
             if (Object.FindAnyObjectByType<AgentController>() != null) return;
-            Application.targetFrameRate = 60;
+            Application.targetFrameRate = Benchmarking ? -1 : 60;
             foreach (Camera camera in Object.FindObjectsByType<Camera>()) Object.Destroy(camera.gameObject);
             LaboratoryContent content = Resources.Load<LaboratoryContent>("BlindProtocol/Laboratory");
             MissionConfiguration configuration = Resources.Load<MissionConfiguration>("BlindProtocol/Mission");
@@ -39,7 +42,7 @@ namespace BlindProtocol.Core
             manager.Initialize(agent, layout, BuildNavigation, content, configuration);
             MultiplayerSessionController sessions = new GameObject("Multiplayer Systems").AddComponent<MultiplayerSessionController>();
             sessions.Initialize(manager);
-            if (!SuppressMainMenu && !Application.isBatchMode)
+            if (!SuppressMainMenu && !Application.isBatchMode && !Benchmarking)
             {
                 new GameObject("Main Menu").AddComponent<MainMenuPresenter>().Initialize(sessions, manager);
                 new GameObject("Pause Menu").AddComponent<PauseMenuPresenter>().Initialize(manager, sessions);
@@ -47,6 +50,7 @@ namespace BlindProtocol.Core
             new GameObject("Tutorial").AddComponent<TutorialOverlay>().Initialize(manager);
             if (!Application.isEditor && !Application.isBatchMode)
                 new GameObject("Local session diagnostics").AddComponent<LocalSessionDiagnostics>();
+            if (Benchmarking) agent.gameObject.AddComponent<BenchmarkTurntable>();
             Debug.Log("[Blind Protocol] Six-wing laboratory and navigation initialized.");
         }
 

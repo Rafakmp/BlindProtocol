@@ -6,7 +6,10 @@
     "Unity.InputSystem",
     "Unity.AI.Navigation",
     "Unity.ugui",
-    "Unity.TextMeshPro"
+    "Unity.TextMeshPro",
+    "Unity.Netcode.Runtime",
+    "Unity.Networking.Transport",
+    "Unity.Collections"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

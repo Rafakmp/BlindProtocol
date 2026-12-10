@@ -99,6 +99,7 @@ namespace BlindProtocol.Core
                     uptimeSeconds = Time.realtimeSinceStartup,
                     activeSeconds = Time.time - activeStartedAt,
                     recentFrameSamples = sampleCount,
+                    p50Milliseconds = Percentile(sorted, .5f),
                     p95Milliseconds = Percentile(sorted, .95f),
                     p99Milliseconds = Percentile(sorted, .99f),
                     maximumRecentMilliseconds = sampleCount > 0 ? sorted[sampleCount - 1] : 0f,
@@ -149,7 +150,13 @@ namespace BlindProtocol.Core
             public bool cleanExit, previousSessionUnclean;
             public string recordedUtc, buildId, unityVersion, graphicsDevice, graphicsApi, resolution;
             public int qualityLevel, recentFrameSamples, errors, exceptions;
-            public float startupSeconds, uptimeSeconds, activeSeconds, p95Milliseconds, p99Milliseconds, maximumRecentMilliseconds, unityAllocatedMiB, workingSetMiB, peakWorkingSetMiB;
+            public float startupSeconds, uptimeSeconds, activeSeconds, p50Milliseconds, p95Milliseconds, p99Milliseconds, maximumRecentMilliseconds, unityAllocatedMiB, workingSetMiB, peakWorkingSetMiB;
         }
+    }
+
+    // Only added for "-bp-benchmark": turns the view so every direction is sampled.
+    public sealed class BenchmarkTurntable : MonoBehaviour
+    {
+        private void Update() => transform.Rotate(0f, 24f * Time.unscaledDeltaTime, 0f);
     }
 }

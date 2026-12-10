@@ -204,6 +204,17 @@ namespace BlindProtocol.Multiplayer
             Revision++;
         }
 
+        // Rematch after a finished or failed mission. Only the Hacker host may call it; everyone readies up again.
+        public bool ReturnToLobby(ulong connectionId)
+        {
+            if (Phase is not (MultiplayerSessionPhase.Running or MultiplayerSessionPhase.Completed)) return false;
+            if (!TryGetPlayer(connectionId, out MultiplayerPlayerSlot host) || host.Role != MultiplayerRole.Hacker) return false;
+            Phase = MultiplayerSessionPhase.Lobby;
+            foreach (MultiplayerPlayerSlot slot in playersById.Values) slot.Ready = false;
+            Revision++;
+            return true;
+        }
+
         public CommandRejection ValidateCommand(ulong connectionId, uint sequence, MultiplayerCommandType command, string targetId = null)
         {
             if (!Enum.IsDefined(typeof(MultiplayerCommandType), command)) return CommandRejection.InvalidTarget;

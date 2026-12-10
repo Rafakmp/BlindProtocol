@@ -6,7 +6,7 @@ using BlindProtocol.Player;
 namespace BlindProtocol.Core
 {
     public enum GuardState { Patrol, Suspicious, Investigating, Chasing, RedAlert, Searching, ReturningToPatrol }
-    public enum PrototypeKind { Door, Computer, ChemicalStation, Extraction, BiometricConsole }
+    public enum PrototypeKind { Door, Computer, ChemicalStation, Extraction, BiometricConsole, ExitDoor }
 
     public class PrototypeInteractable : MonoBehaviour
     {
@@ -185,6 +185,8 @@ namespace BlindProtocol.Core
             {
                 PrototypeGameManager manager = PrototypeGameManager.Instance;
                 TerminalPhase phase = manager.GetTerminalPhase(this);
+                if (phase == TerminalPhase.Requested && manager.PuzzleComputerId == Id)
+                    return DisplayName + " // HACKER IS SOLVING THE SEQUENCE LOCK";
                 return TerminalStateRules.Prompt(phase, DisplayName, InteractKey, manager.GetQueuePosition(Id), manager.ActiveHackProgress * 100f);
             }
         }
@@ -246,10 +248,8 @@ namespace BlindProtocol.Core
                 if (manager.MissionFailed) return DisplayName + " // MISSION FAILED // RESTART WITH F9";
                 if (manager.CarryingChemical) return "[" + InteractKey + "] DELIVER CONTAINER // " + DisplayName;
                 if (manager.EscapeComplete) return DisplayName + " // EXTRACTION COMPLETE";
-                if (manager.MissionComplete) return manager.AgentAtExtraction
-                    ? "[" + InteractKey + "] EXTRACT // OBJECTIVES COMPLETE"
-                    : DisplayName + " // STAND ON THE PAD, THEN PRESS " + InteractKey + " TO EXTRACT";
-                return DisplayName + " // EXTRACTION LOCKED // FINISH OBJECTIVES FIRST";
+                if (manager.MissionComplete) return DisplayName + " // OBJECTIVES COMPLETE // LEAVE THROUGH THE EXIT AIRLOCK";
+                return DisplayName + " // DELIVER CONTAINERS HERE // EXIT AIRLOCK LOCKED";
             }
         }
         public override void Interact()
@@ -259,12 +259,64 @@ namespace BlindProtocol.Core
         }
     }
 
+    // BP-05: the Dispatch exit airlock. Its state follows the synchronized objective state, so
+    // clients need no extra message. The Agent extracts by walking through it.
+    public sealed class PrototypeExitDoor : PrototypeInteractable
+    {
+        public bool IsOpen { get; private set; }
+        private Transform leftLeaf, rightLeaf;
+        private Renderer lamp;
+        private Material lockedLamp, openLamp;
+        private TMPro.TextMeshPro sign;
+        private Vector3 leftClosed, rightClosed;
+
+        public void Configure(Transform left, Transform right, Renderer stateLamp, Material locked, Material open, TMPro.TextMeshPro label)
+        {
+            leftLeaf = left; rightLeaf = right; lamp = stateLamp; lockedLamp = locked; openLamp = open; sign = label;
+            leftClosed = left.localPosition; rightClosed = right.localPosition;
+            Apply(false);
+        }
+
+        // Called every frame and directly by the manager, so the blocker never lags the mission state.
+        public void Refresh()
+        {
+            PrototypeGameManager manager = PrototypeGameManager.Instance;
+            if (manager == null || leftLeaf == null) return;
+            bool open = manager.MissionComplete && !manager.MissionFailed;
+            if (open != IsOpen) Apply(open);
+        }
+
+        private void Apply(bool open)
+        {
+            IsOpen = open;
+            GetComponent<Collider>().enabled = !open;
+            lamp.sharedMaterial = open ? openLamp : lockedLamp;
+            sign.text = open ? "EXIT // OPEN" : "EXIT // LOCKED";
+            sign.color = open ? new Color(.45f, .89f, .6f) : new Color(.94f, .31f, .27f);
+        }
+
+        private void Update()
+        {
+            Refresh();
+            if (leftLeaf == null) return;
+            // Each leaf slides sideways into its wall. Offsets are in the door root's local scale.
+            float slide = IsOpen ? .48f : 0f;
+            float step = Time.deltaTime * .6f;
+            leftLeaf.localPosition = Vector3.MoveTowards(leftLeaf.localPosition, leftClosed + Vector3.left * slide, step);
+            rightLeaf.localPosition = Vector3.MoveTowards(rightLeaf.localPosition, rightClosed + Vector3.right * slide, step);
+        }
+
+        public override string Prompt => IsOpen ? DisplayName + " // OPEN // WALK THROUGH TO EXTRACT"
+            : DisplayName + " // LOCKED // FINISH ALL OBJECTIVES";
+        public override void Interact() => PrototypeGameManager.Instance.TryCompleteEscape();
+    }
+
     public sealed class PrototypeBiometricConsole : PrototypeInteractable
     {
         public bool IsLeft { get; set; }
         public bool IsActive => IsLeft ? PrototypeGameManager.Instance.LeftConsoleActive : PrototypeGameManager.Instance.RightConsoleActive;
         public override string Prompt => !PrototypeGameManager.Instance.Plan.RequiresTwoAgents ? "BIOMETRIC CONSOLE // FULL MISSION ONLY"
-            : IsActive ? DisplayName + " // ACTIVE // SECOND CONSOLE NEEDED WITHIN 8s" : "[" + InteractKey + "] ACTIVATE // " + DisplayName;
+            : IsActive ? DisplayName + $" // ACTIVE // SECOND CONSOLE NEEDED WITHIN {PrototypeGameManager.Instance.Difficulty.synchronizationSeconds:0.#}s" : "[" + InteractKey + "] ACTIVATE // " + DisplayName;
         public override void Interact() => PrototypeGameManager.Instance.ActivateConsole(IsLeft);
     }
 

@@ -56,6 +56,9 @@ namespace BlindProtocol.Multiplayer
         public bool MissionComplete;
         public string FieldMessage;
         public string ActiveHackId;
+        // BP-01 / BP-11: the host owns the queue and the sequence lock; clients only display them.
+        public string[] PendingHackIds;
+        public string PuzzleComputerId;
         public float ActiveHackProgress;
         public float ActiveHackRisk;
         public bool CarryingChemical;
@@ -70,6 +73,8 @@ namespace BlindProtocol.Multiplayer
         public float EscapeRemaining;
         public bool MissionFailed;
         public string FailureReason;
+        public bool CampaignComplete;
+        public float MissionSeconds;
         public WorldObjectSnapshot[] Doors;
         public WorldObjectSnapshot[] Computers;
         public WorldObjectSnapshot[] Stations;

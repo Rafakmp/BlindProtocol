@@ -57,12 +57,15 @@ namespace BlindProtocol.UI
         private TextMeshProUGUI missionLegend;
         private GameObject simulationRow;
 
-        // BP-11: a Hacker-only sequence lock overlays the same Hacker panel. It enforces the step below
-        // every terminal start and every chemical authorization, on the same puzzle path.
+        // BP-11: the sequence lock overlays the Hacker panel while a terminal request is being accepted.
         private GameObject puzzlePanel;
-        private TMPro.TextMeshProUGUI puzzleHeading, puzzleClues, puzzleState, puzzleTimer;
-        private readonly ButtonBinding[] puzzleSymbols = new ButtonBinding[4];
-        private ButtonBinding puzzleAbort;
+        private TMPro.TextMeshProUGUI puzzleHeading, puzzleCode, puzzleState;
+        private GameObject victoryPanel;
+        private Phase5SettingsOverlay settingsOverlay;
+        private TMPro.TextMeshProUGUI victoryStats;
+        private ButtonBinding victoryReplay;
+        // Role switching and restart exist only offline.
+        private readonly List<GameObject> offlineOnlyControls = new();
 
         private GameObject failurePanel;
         private TMPro.TextMeshProUGUI failureReason;
@@ -89,12 +92,7 @@ namespace BlindProtocol.UI
         private void Update()
         {
             if (!GameplayInput.SuppressShortcuts && UnityEngine.InputSystem.Keyboard.current?.f1Key.wasPressedThisFrame == true) helpPanel.SetActive(!helpPanel.activeSelf);
-            if (manager == null)
-            {
-                if (Time.unscaledTime < nextRefresh) return;
-                return;
-            }
-            if (puzzlePanel != null && puzzlePanel.activeSelf) manager.UpdateHackPuzzle(Time.unscaledDeltaTime); if (manager == null || (Time.unscaledTime < nextRefresh && manager.HackerView == HackerPanel.activeSelf)) return;
+            if (manager == null || (Time.unscaledTime < nextRefresh && manager.HackerView == HackerPanel.activeSelf)) return;
             nextRefresh = Time.unscaledTime + .1f;
             Refresh();
         }
@@ -128,6 +126,7 @@ namespace BlindProtocol.UI
             BuildFieldPanel(canvasObject.transform);
             BuildHackerPanel(canvasObject.transform);
             BuildFailurePanel(canvasObject.transform);
+            BuildVictoryPanel(canvasObject.transform);
         }
 
         // BP-05: mission failure screen. It covers both views and blocks the game underneath.
@@ -150,19 +149,29 @@ namespace BlindProtocol.UI
                 new Vector2(.05f, .42f), new Vector2(.95f, .57f), Vector2.zero, Vector2.zero);
             failureProgress.color = VisualTheme.TextMuted;
             failureRestart = CreateButton("FailureRestart", card.transform, "F9: RESTART SHORT MISSION",
-                () => manager.RestartShortMission(), new Vector2(.06f, .22f), new Vector2(.48f, .34f));
+                RestartAfterFailure, new Vector2(.06f, .22f), new Vector2(.48f, .34f));
             CreateButton("FailureMenu", card.transform, "RETURN TO MAIN MENU", ReturnToMainMenu,
                 new Vector2(.52f, .22f), new Vector2(.94f, .34f));
             CreateText("FailureFooter", card.transform, 15f, TextAlignmentOptions.Center,
                 new Vector2(.05f, .06f), new Vector2(.95f, .18f), Vector2.zero, Vector2.zero).text =
-                "The operation is lost. Online matches are reset by the host, not by one client.";
+                "The operation is lost. Online, only the host can return the squad to the lobby.";
             failurePanel.SetActive(false);
         }
 
+        // Leaves the session, or resets the offline mission, so the menu never sits over a finished game.
         private void ReturnToMainMenu()
         {
+            MultiplayerSessionController online = MultiplayerSessionController.Instance;
+            if (online != null && online.HasSession) online.Leave();
+            else manager.RestartShortMission();
             MainMenuPresenter menu = UnityEngine.Object.FindAnyObjectByType<MainMenuPresenter>();
             if (menu != null) menu.ShowMenu();
+        }
+
+        private void RestartAfterFailure()
+        {
+            MultiplayerSessionController online = MultiplayerSessionController.Instance;
+            if (online != null && online.HasSession) online.ReturnToLobby();
             else manager.RestartShortMission();
         }
 
@@ -173,8 +182,11 @@ namespace BlindProtocol.UI
             if (!failed) return;
             failureReason.text = string.IsNullOrEmpty(manager.FailureReason) ? "The mission can no longer be completed." : manager.FailureReason;
             failureProgress.text = $"TERMINAL HACKS {manager.CompletedPcs}/{manager.RequiredPcs}   //   SYNTHESIS {manager.CompletedChemicals}/{manager.RequiredChemicals}   //   ESCAPE {(manager.EscapeComplete ? "COMPLETE" : "FAILED")}";
-            failureRestart.Button.interactable = manager.OfflineLocalTools;
-            failureRestart.Label.text = manager.OfflineLocalTools ? "F9: RESTART SHORT MISSION" : "HOST RESTARTS THE ONLINE MATCH";
+            MultiplayerSessionController online = MultiplayerSessionController.Instance;
+            bool inSession = online != null && online.HasSession;
+            failureRestart.Button.interactable = !inSession || online.CanReturnToLobby;
+            failureRestart.Label.text = !inSession ? "F9: RESTART SHORT MISSION"
+                : online.IsHost ? "RETURN SQUAD TO LOBBY" : "WAITING FOR THE HOST";
         }
 
         private void BuildFieldPanel(Transform parent)
@@ -189,7 +201,7 @@ namespace BlindProtocol.UI
             brandTitle.color = VisualTheme.Cyan;
             brandTitle.characterSpacing = 8f;
             CreateText("BrandSub", brand.transform, 13f, TextAlignmentOptions.TopLeft, Vector2.zero, Vector2.one,
-                new Vector2(14f, 6f), new Vector2(-10f, -26f)).text = "FIELD AGENT // TACTICAL FEED";
+                new Vector2(14f, 2f), new Vector2(-10f, -45f)).text = "FIELD AGENT // TACTICAL FEED";
 
             GameObject objectives = CreatePanel("ObjectivePanel", FieldPanel.transform, VisualTheme.WithAlpha(VisualTheme.Panel, .88f),
                 new Vector2(.016f, .655f), new Vector2(.285f, .912f), Vector2.zero, Vector2.zero);
@@ -252,11 +264,15 @@ namespace BlindProtocol.UI
 
             roleText = CreateText("RoleBanner", FieldPanel.transform, 15f, TextAlignmentOptions.MidlineLeft,
                 new Vector2(.018f, .165f), new Vector2(.34f, .215f), Vector2.zero, Vector2.zero);
-            CreateButton("SwitchRole", FieldPanel.transform,
+            ButtonBinding switchRole = CreateButton("SwitchRole", FieldPanel.transform,
                 LocalRoleRules.RoleHint(false), () => manager.SetHackerView(true),
-                new Vector2(.018f, .085f), new Vector2(.28f, .16f)).Label.fontSize = 15f;
-            CreateButton("RestartMission", FieldPanel.transform, "F9: RESTART SHORT MISSION", () => manager.RestartShortMission(),
-                new Vector2(.018f, .015f), new Vector2(.225f, .078f)).Label.fontSize = 14f;
+                new Vector2(.018f, .085f), new Vector2(.28f, .16f));
+            switchRole.Label.fontSize = 15f;
+            ButtonBinding restart = CreateButton("RestartMission", FieldPanel.transform, "F9: RESTART SHORT MISSION", () => manager.RestartShortMission(),
+                new Vector2(.018f, .015f), new Vector2(.225f, .078f));
+            restart.Label.fontSize = 14f;
+            offlineOnlyControls.Add(switchRole.Button.gameObject);
+            offlineOnlyControls.Add(restart.Button.gameObject);
             hintText = CreateText("KeyHints", FieldPanel.transform, 14f, TextAlignmentOptions.BottomRight,
                 new Vector2(.60f, .015f), new Vector2(.984f, .06f), Vector2.zero, Vector2.zero);
             hintText.color = VisualTheme.TextMuted;
@@ -306,10 +322,14 @@ namespace BlindProtocol.UI
             hackerHeader.characterSpacing = 4f;
             hackerStatus = CreateText("Status", header.transform, 15f, TextAlignmentOptions.MidlineRight,
                 new Vector2(.52f, 0f), new Vector2(.735f, 1f), Vector2.zero, new Vector2(-8f, 0f));
-            CreateButton("BackToAgent", header.transform, "TAB: FIELD AGENT", () => manager.SetHackerView(false),
-                new Vector2(.745f, .16f), new Vector2(.862f, .84f)).Label.fontSize = 14f;
-            CreateButton("HackerRestart", header.transform, "F9: RESTART", () => manager.RestartShortMission(),
-                new Vector2(.868f, .16f), new Vector2(.986f, .84f)).Label.fontSize = 14f;
+            ButtonBinding backToAgent = CreateButton("BackToAgent", header.transform, "TAB: FIELD AGENT", () => manager.SetHackerView(false),
+                new Vector2(.745f, .16f), new Vector2(.862f, .84f));
+            backToAgent.Label.fontSize = 14f;
+            ButtonBinding hackerRestart = CreateButton("HackerRestart", header.transform, "F9: RESTART", () => manager.RestartShortMission(),
+                new Vector2(.868f, .16f), new Vector2(.986f, .84f));
+            hackerRestart.Label.fontSize = 14f;
+            offlineOnlyControls.Add(backToAgent.Button.gameObject);
+            offlineOnlyControls.Add(hackerRestart.Button.gameObject);
 
             GameObject statusStrip = CreatePanel("StatusStrip", HackerPanel.transform, VisualTheme.WithAlpha(VisualTheme.Panel, .9f),
                 new Vector2(.014f, .878f), new Vector2(.64f, .924f), Vector2.zero, Vector2.zero);
@@ -365,7 +385,7 @@ namespace BlindProtocol.UI
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
 
-            Section(controls.transform, "TERMINAL QUEUE");
+            Section(controls.transform, "SECURITY STATUS");
             guardStatus = CreateLayoutText("Guards", controls.transform, 15f, 92f);
             Section(controls.transform, "REMOTE DOORS");
             foreach (PrototypeDoor door in manager.Doors)
@@ -381,22 +401,7 @@ namespace BlindProtocol.UI
 
             Section(controls.transform, "CHEMISTRY AUTHORIZATION");
             foreach (PrototypeChemicalStation station in manager.Stations)
-                                                chemicalButtons.Add(station, CreateLayoutButton(station.DisplayName, controls.transform, () => manager.ChemicalPuzzle(station), 32f));
-
-            Section(controls.transform, "SEQ LOCK");
-            puzzleSection = CreateLayoutText("PuzzleSection", controls.transform, 13f, 22f);
-            puzzleSection.color = VisualTheme.Amber;
-            puzzleSection.characterSpacing = 8f;
-
-
-
-
-            puzzleSection.color = VisualTheme.Amber;
-            puzzleSection.characterSpacing = 8f;
-            Section(controls.transform, "SEQ LOCK");
-            puzzleSection = CreateText("PuzzleSection", controls.transform, 13f, 30f);
-            puzzleSection.color = VisualTheme.Amber;
-            puzzleSection.characterSpacing = 8f;
+                chemicalButtons.Add(station, CreateLayoutButton(station.DisplayName, controls.transform, () => manager.ConfirmChemical(station), 32f));
 
             simulationRow = CreateLayoutRow("SimulationRow", controls.transform, 34f);
             CreateStretchButton("Agent2Left", simulationRow.transform, "SIM A2: CONSOLE A", () => manager.SimulateSecondAgentConsole(true), 0f, .49f);
@@ -404,136 +409,107 @@ namespace BlindProtocol.UI
 
             missionLegend = CreateText("LegendFooter", HackerPanel.transform, 13f, TextAlignmentOptions.BottomLeft,
                 new Vector2(.31f, .02f), new Vector2(.64f, .09f), Vector2.zero, Vector2.zero);
+            // Built last so it draws over the map.
+            BuildPuzzlePanel(HackerPanel.transform);
         }
 
-        // BP-11: Hacker-only sequence lock. Visible only while a puzzle is active and drives the hack/ChemicalAuth path.
+        // BP-11: the Hacker's sequence lock. It only displays the manager's puzzle state and forwards input.
         private void BuildPuzzlePanel(Transform parent)
         {
-            puzzlePanel = CreatePanel("SequenceLock", parent, VisualTheme.WithAlpha(VisualTheme.PanelRaised, .98f),
-                new Vector2(.29f, .03f), new Vector2(.71f, .66f), Vector2.zero, Vector2.zero);
+            puzzlePanel = CreatePanel("SequenceLock", parent, VisualTheme.PanelRaised,
+                new Vector2(.08f, .43f), new Vector2(.57f, .83f), Vector2.zero, Vector2.zero);
             AddAccentBar(puzzlePanel.transform, VisualTheme.Amber);
-            RectTransform panel = puzzlePanel.GetComponent<RectTransform>();
-            panel.localPosition = Vector3.zero;
-            puzzleHeading = CreateText("PuzzleHeading", puzzlePanel.transform, 16f, TextAlignmentOptions.Center,
-                new Vector2(.04f, .90f), new Vector2(.96f, .92f), Vector2.zero, Vector2.zero);
+            puzzleHeading = CreateText("PuzzleHeading", puzzlePanel.transform, 22f, TextAlignmentOptions.Center,
+                new Vector2(.03f, .82f), new Vector2(.97f, .97f), Vector2.zero, Vector2.zero);
             puzzleHeading.color = VisualTheme.Amber;
-            puzzleHeading.characterSpacing = 8f;
-            puzzleClues = CreateText("PuzzleClues", puzzlePanel.transform, 13f, TextAlignmentOptions.TopLeft,
-                new Vector2(.04f, .54f), new Vector2(.96f, .90f), Vector2.zero, Vector2.zero);
-            puzzleClues.color = VisualTheme.TextMain;
-            puzzleClues.characterSpacing = 6f;
-            puzzleState = CreateText("PuzzleState", puzzlePanel.transform, 13f, TextAlignmentOptions.TopLeft,
-                new Vector2(.04f, .10f), new Vector2(.58f, .32f), Vector2.zero, Vector2.zero);
-            puzzleState.color = VisualTheme.TextMuted;
-            puzzleState.characterSpacing = 4f;
-            puzzleTimer = CreateText("PuzzleTimer", puzzlePanel.transform, 13f, TextAlignmentOptions.TopLeft,
-                new Vector2(.69f, .12f), new Vector2(.93f, .36f), Vector2.zero, Vector2.zero);
-            puzzleTimer.color = VisualTheme.Amber;
-            puzzleTimer.alignment = TextAlignmentOptions.MidlineLeft;
-            puzzleTimer.characterSpacing = 4f;
-            for (int index = 0; index < puzzleSymbols.Length; index++)
+            puzzleHeading.characterSpacing = 6f;
+            TextMeshProUGUI help = CreateText("PuzzleHelp", puzzlePanel.transform, 15f, TextAlignmentOptions.Center,
+                new Vector2(.03f, .72f), new Vector2(.97f, .82f), Vector2.zero, Vector2.zero);
+            help.text = "ENTER THE CODE FROM LEFT TO RIGHT // CLICK OR PRESS 1-4";
+            help.color = VisualTheme.TextMuted;
+            puzzleCode = CreateText("PuzzleCode", puzzlePanel.transform, 30f, TextAlignmentOptions.Center,
+                new Vector2(.03f, .50f), new Vector2(.97f, .71f), Vector2.zero, Vector2.zero);
+            puzzleCode.fontStyle = FontStyles.Bold;
+            puzzleState = CreateText("PuzzleState", puzzlePanel.transform, 17f, TextAlignmentOptions.Center,
+                new Vector2(.03f, .38f), new Vector2(.97f, .49f), Vector2.zero, Vector2.zero);
+            for (int index = 0; index < HackingPuzzleState.SymbolCount; index++)
             {
-                GameObject row = CreateLayoutRow($"PuzzleRow{index}", puzzlePanel.transform, 50f);
-                ButtonBinding button = CreateButton($"PuzzleButton{index}", row.transform,
-                    SymbolLabel((PuzzleSymbol)index), () => manager.SubmitPuzzleSymbol((PuzzleSymbol)index),
-                    Vector2.zero, Vector2.one);
-                button.Label.text = SymbolLabel((PuzzleSymbol)index);
-                button.Label.fontSize = 11f;
-                button.Label.color = VisualTheme.Cyan;
-                button.Label.alignment = TextAlignmentOptions.Center;
-                button.Button.transform.localScale = Vector3.one * .55f;
-                puzzleButtons[index] = button;
+                PuzzleSymbol symbol = (PuzzleSymbol)index;
+                float x = .03f + index * .2375f;
+                CreateButton("Symbol" + symbol, puzzlePanel.transform, $"{index + 1}  {SymbolLabel(symbol)}",
+                    () => { manager.SubmitPuzzleSymbol(symbol); Refresh(); },
+                    new Vector2(x, .17f), new Vector2(x + .2275f, .36f));
             }
-            puzzleAbort = CreateLayoutButton("AbortSequence", puzzlePanel.transform, "ABORT SEQUENCE",
-                () => manager.CancelHackPuzzle(), 26f);
-            puzzleAbort.Label.text = "ABORT SEQUENCE // C";
-            puzzleAbort.Label.color = VisualTheme.TextMuted;
+            CreateButton("AbortSequence", puzzlePanel.transform, "ABORT // KEEP THE REQUEST QUEUED",
+                () => { manager.CancelHackPuzzle(); Refresh(); }, new Vector2(.25f, .03f), new Vector2(.75f, .14f));
             puzzlePanel.SetActive(false);
         }
 
-        // BP-11: Hacker-only sequence lock. Visible only while a puzzle is active and drives the hack/ChemicalAuth path.
-        private void BuildPuzzlePanel(Transform parent)
-        {
-            puzzlePanel = CreatePanel("SequenceLock", parent, VisualTheme.WithAlpha(VisualTheme.PanelRaised, .98f),
-                new Vector2(.29f, .03f), new Vector2(.71f, .66f), Vector2.zero, Vector2.zero);
-            AddAccentBar(puzzlePanel.transform, VisualTheme.Amber);
-            RectTransform panel = puzzlePanel.GetComponent<RectTransform>();
-            panel.localPosition = Vector3.zero;
-            puzzleHeading = CreateText("PuzzleHeading", puzzlePanel.transform, 16f, TextAlignmentOptions.Center,
-                new Vector2(.04f, .90f), new Vector2(.96f, .92f), Vector2.zero, Vector2.zero);
-            puzzleHeading.color = VisualTheme.Amber;
-            puzzleHeading.characterSpacing = 8f;
-            puzzleClues = CreateText("PuzzleClues", puzzlePanel.transform, 13f, TextAlignmentOptions.TopLeft,
-                new Vector2(.04f, .54f), new Vector2(.96f, .90f), Vector2.zero, Vector2.zero);
-            puzzleClues.color = VisualTheme.TextMain;
-            puzzleClues.characterSpacing = 6f;
-            puzzleState = CreateText("PuzzleState", puzzlePanel.transform, 13f, TextAlignmentOptions.TopLeft,
-                new Vector2(.04f, .10f), new Vector2(.58f, .32f), Vector2.zero, Vector2.zero);
-            puzzleState.color = VisualTheme.TextMuted;
-            puzzleState.characterSpacing = 4f;
-            puzzleTimer = CreateText("PuzzleTimer", puzzlePanel.transform, 13f, TextAlignmentOptions.TopLeft,
-                new Vector2(.69f, .12f), new Vector2(.93f, .36f), Vector2.zero, Vector2.zero);
-            puzzleTimer.color = VisualTheme.Amber;
-            puzzleTimer.alignment = TextAlignmentOptions.MidlineLeft;
-            puzzleTimer.characterSpacing = 4f;
-            for (int index = 0; index < puzzleSymbols.Length; index++)
-            {
-                GameObject row = CreateLayoutRow($"PuzzleRow{index}", puzzlePanel.transform, 60f);
-                puzzleSymbolLayouts[index] = row.GetComponent<RectTransform>();
-                ButtonBinding button = CreateButton($"PuzzleButton{index}", row.transform,
-                    SymbolLabel((PuzzleSymbol)index), () => manager.SubmitPuzzleSymbol((PuzzleSymbol)index),
-                    Vector2.zero, Vector2.one);
-                button.Label.text = SymbolLabel((PuzzleSymbol)index);
-                button.Label.fontSize = 11f;
-                button.Label.color = VisualTheme.Cyan;
-                button.Label.alignment = TextAlignmentOptions.Center;
-                button.Button.transform.localScale = Vector3.one * .6f;
-                puzzleButtons[index] = button;
-            }
-            puzzleAbort = CreateLayoutButton("AbortSequence", puzzlePanel.transform, "ABORT SEQUENCE",
-                () => manager.CancelHackPuzzle(), 26f);
-            puzzleAbort.Label.text = "ABORT SEQUENCE // C";
-            puzzleAbort.Label.color = VisualTheme.TextMuted;
-            puzzlePanel.SetActive(false);
-        }
-
-        private static string SymbolLabel(PuzzleSymbol symbol) => symbol switch
-        {
-            PuzzleSymbol.Circle => "CIRCLE // no straight edge",
-            PuzzleSymbol.Triangle => "TRIANGLE // three straight edges",
-            PuzzleSymbol.Square => "SQUARE // four straight edges",
-            PuzzleSymbol.Cross => "CROSS // two crossing lines",
-            _ => string.Empty,
-        };
+        private static string SymbolLabel(PuzzleSymbol symbol) => symbol.ToString().ToUpperInvariant();
 
         private void RefreshPuzzle()
         {
             HackingPuzzleState puzzle = manager.Puzzle;
-            if (!puzzle.Active)
+            if (puzzlePanel.activeSelf != puzzle.Active) puzzlePanel.SetActive(puzzle.Active);
+            if (!puzzle.Active) return;
+            PrototypeComputer computer = manager.Computers.Find(item => item.Id == puzzle.TargetId);
+            puzzleHeading.text = "SEQUENCE LOCK // " + (computer != null ? computer.DisplayName.ToUpperInvariant() : puzzle.TargetId);
+            System.Text.StringBuilder code = new();
+            for (int index = 0; index < puzzle.Code.Count; index++)
             {
-                puzzlePanel.SetActive(false);
-                return;
+                Color color = index < puzzle.Step ? VisualTheme.Success : index == puzzle.Step ? VisualTheme.Amber : VisualTheme.TextMuted;
+                if (index > 0) code.Append("   >   ");
+                code.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(color)).Append('>')
+                    .Append(SymbolLabel(puzzle.Code[index])).Append("</color>");
             }
-            if (!puzzlePanel.activeSelf)
-                puzzlePanel.SetActive(true);
-            string target = puzzle.TargetId;
-            string label = puzzle.TargetLabel ?? target;
-            if (label == null)
-            {
-                PrototypeComputer computer = manager.Computers.Find(c => c.Id == target);
-                label = computer != null ? computer.DisplayName : label;
-            }
-            if (label == null)
-            {
-                PrototypeChemicalStation station = manager.Stations.Find(s => s.Id == target);
-                label = station != null ? station.DisplayName : label;
-            }
-            label = label ?? target;
-            puzzleHeading.text = "SEQUENCE LOCK // SOLVE " + label;
-            puzzleClues.text = PuzzleCluesText(puzzle.Clues);
-            string steps = "STEP " + puzzle.Step + "/" + HackingPuzzleState.Length;
-            puzzleState.text = steps + "  //  " + puzzle.Message;
-            puzzleTimer.text = "LEFT " + puzzle.Remaining.ToString("F1") + "s";
+            puzzleCode.text = code.ToString();
+            puzzleState.text = $"STEP {puzzle.Step + 1}/{HackingPuzzleState.Length}   //   MISTAKES {puzzle.Mistakes}/{HackingPuzzleState.MaxMistakes}   //   {puzzle.Remaining:0.0}s";
+            puzzleState.color = puzzle.Mistakes > 0 || puzzle.Remaining < 3f ? VisualTheme.Danger : VisualTheme.TextMain;
+        }
+
+        // Campaign victory: shown only after the last configured mission ends in a successful extraction.
+        private void BuildVictoryPanel(Transform parent)
+        {
+            victoryPanel = CreatePanel("VictoryPanel", parent, new Color(.02f, .03f, .04f, .95f),
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, false);
+            GameObject card = CreatePanel("VictoryCard", victoryPanel.transform, VisualTheme.WithAlpha(VisualTheme.Panel, .98f),
+                new Vector2(.24f, .18f), new Vector2(.76f, .82f), Vector2.zero, Vector2.zero);
+            AddAccentBar(card.transform, VisualTheme.Success);
+            TextMeshProUGUI heading = CreateText("VictoryHeading", card.transform, 48f, TextAlignmentOptions.Center,
+                new Vector2(0f, .80f), new Vector2(1f, .96f), Vector2.zero, Vector2.zero);
+            heading.text = "PROTOCOL COMPLETE";
+            heading.color = VisualTheme.Success;
+            heading.characterSpacing = 8f;
+            CreateText("VictorySummary", card.transform, 20f, TextAlignmentOptions.Center,
+                new Vector2(.05f, .70f), new Vector2(.95f, .79f), Vector2.zero, Vector2.zero).text =
+                "Every campaign objective is secured and the team is out of the facility.";
+            victoryStats = CreateText("VictoryStats", card.transform, 20f, TextAlignmentOptions.Center,
+                new Vector2(.05f, .30f), new Vector2(.95f, .68f), Vector2.zero, Vector2.zero);
+            victoryStats.color = VisualTheme.TextMain;
+            victoryStats.lineSpacing = 18f;
+            victoryReplay = CreateButton("VictoryReplay", card.transform, "REPLAY CAMPAIGN",
+                () => manager.ReplayCampaign(), new Vector2(.06f, .12f), new Vector2(.48f, .25f));
+            CreateButton("VictoryMenu", card.transform, "RETURN TO MAIN MENU", ReturnToMainMenu,
+                new Vector2(.52f, .12f), new Vector2(.94f, .25f));
+            victoryPanel.SetActive(false);
+        }
+
+        private void RefreshVictory()
+        {
+            bool victory = manager.EscapeComplete && manager.CampaignComplete && !manager.MissionFailed;
+            if (victoryPanel.activeSelf != victory) victoryPanel.SetActive(victory);
+            if (!victory) return;
+            int seconds = Mathf.RoundToInt(manager.MissionSeconds);
+            victoryStats.text = $"CAMPAIGN MISSIONS   {manager.CampaignMissionCount}/{manager.CampaignMissionCount}\n"
+                + $"MISSION TIME   {seconds / 60:00}:{seconds % 60:00}\n"
+                + $"TERMINALS HACKED   {manager.CompletedPcs}/{manager.RequiredPcs}\n"
+                + $"REAGENTS DELIVERED   {manager.CompletedChemicals}/{manager.RequiredChemicals}\n"
+                + $"CONTAINERS BROKEN   {manager.ChemicalBreakageCount}";
+            MultiplayerSessionController online = MultiplayerSessionController.Instance;
+            bool inSession = online != null && online.HasSession;
+            victoryReplay.Button.interactable = !inSession || online.CanReturnToLobby;
+            victoryReplay.Label.text = !inSession ? "REPLAY CAMPAIGN"
+                : online.IsHost ? "REPLAY CAMPAIGN (SQUAD TO LOBBY)" : "WAITING FOR THE HOST TO REPLAY";
         }
 
         private void BuildLegend()
@@ -546,7 +522,7 @@ namespace BlindProtocol.UI
             {
                 "AGENT // friendly", "GUARD // patrol", "GUARD // suspicious or search", "GUARD // pursuit",
                 "TERMINAL // waiting", "TERMINAL // queued or processing", "TERMINAL // hacked",
-                "CHEMISTRY // container", "CAMERA // door", "EXTRACTION // exit"
+                "CHEMISTRY // container", "CAMERA // door", "DELIVERY PAD // EXIT AIRLOCK"
             };
             Color[] colors =
             {
@@ -591,10 +567,13 @@ namespace BlindProtocol.UI
         private void Refresh()
         {
             RefreshFailure();
+            RefreshVictory();
+            bool offline = manager.OfflineLocalTools;
+            foreach (GameObject control in offlineOnlyControls) control.SetActive(offline);
             FieldPanel.SetActive(!manager.HackerView);
             HackerPanel.SetActive(manager.HackerView);
             simulationRow.SetActive(manager.Plan.RequiresTwoAgents && MultiplayerSessionController.Instance?.HasSession != true);
-            roleText.text = LocalRoleRules.RoleLabel(manager.HackerView) + " // OFFLINE DUAL ROLE";
+            roleText.text = LocalRoleRules.RoleLabel(manager.HackerView) + (offline ? " // OFFLINE DUAL ROLE" : " // ONLINE SQUAD");
             roleText.color = manager.HackerView ? VisualTheme.Cyan : VisualTheme.Success;
             if (manager.HackerView) RefreshHacker(); else RefreshField();
         }
@@ -614,22 +593,29 @@ namespace BlindProtocol.UI
             string cargo = manager.CarryingChemical
                 ? $"FRAGILE CARGO // WALK. Sprint or {GameplayInput.Label(GameplayControl.DropContainer)} destroys it."
                 : SequenceText() is string sequence && sequence.Length > 0 ? sequence
-                : manager.EscapeActive && !manager.EscapeComplete ? "ESCAPE ACTIVE // REACH DISPATCH AND EXTRACT"
+                : manager.EscapeActive && !manager.EscapeComplete ? manager.MissionComplete
+                    ? "ESCAPE ACTIVE // GET TO DISPATCH AND WALK THROUGH THE EXIT AIRLOCK"
+                    : "RED ALERT // FINISH THE OBJECTIVES BEFORE THE COUNTDOWN ENDS"
                 : string.Empty;
             cargoText.text = cargo;
             cargoText.color = manager.CarryingChemical ? VisualTheme.Amber : VisualTheme.Danger;
 
             fieldStatus.text = manager.FieldMessage;
+            // With captions on, the same message is already shown by the caption line.
+            settingsOverlay ??= UnityEngine.Object.FindAnyObjectByType<Phase5SettingsOverlay>();
+            fieldStatus.enabled = settingsOverlay == null || !settingsOverlay.SubtitlesEnabled;
             nextStepText.text = NextStepText(interactKey);
             flashlightStatus.text = flashlight != null && flashlight.IsOn ? "LIGHT ON" : "LIGHT OFF";
             flashlightStatus.color = flashlight != null && flashlight.IsOn ? VisualTheme.Amber : VisualTheme.TextMuted;
             prompt.text = interaction != null ? interaction.CurrentPrompt : string.Empty;
+            prompt.transform.parent.gameObject.SetActive(!string.IsNullOrEmpty(prompt.text));
             prompt.color = PromptColor();
-            hintText.text = $"F1 BRIEFING   //   TAB HACKER TOOLS   //   F10 SETTINGS   //   {VisualTheme.BuildStamp}";
+            string toolHint = manager.OfflineLocalTools ? "TAB HACKER TOOLS" : "F8 SESSION";
+            hintText.text = $"F1 BRIEFING   //   {toolHint}   //   F10 SETTINGS   //   {VisualTheme.BuildStamp}";
 
             briefing.text = manager.Plan.RequiresTwoAgents
-                ? $"FULL MISSION // ONE HACKER, TWO OR THREE FIELD AGENTS\n\n1. Request terminal hacks at the three terminals with {interactKey}. The Hacker starts them from the queue.\n\n2. Request synthesis at Analysis and Bioprocess. The Hacker authorizes and reads the recipe.\n\n3. Enter reagents: {GameplayInput.Label(GameplayControl.Alpha)} Alpha / {GameplayInput.Label(GameplayControl.Beta)} Beta / {GameplayInput.Label(GameplayControl.Gamma)} Gamma. A wrong input resets the sequence.\n\n4. Carry containers to Dispatch. WALK. Sprint, impacts and {GameplayInput.Label(GameplayControl.DropContainer)} break them.\n\n5. Two distinct Agents activate the containment consoles, then synthesize the special reagent.\n\n6. Finish every objective, then extract during Red Alert.\n\nMOVE  {GameplayInput.Label(GameplayControl.Forward)} {GameplayInput.Label(GameplayControl.Left)} {GameplayInput.Label(GameplayControl.Backward)} {GameplayInput.Label(GameplayControl.Right)}   //   SPRINT {GameplayInput.Label(GameplayControl.Sprint)}   //   CROUCH {GameplayInput.Label(GameplayControl.Crouch)}\nINTERACT {interactKey}   //   LIGHT {GameplayInput.Label(GameplayControl.Flashlight)}   //   SETTINGS F10\nTAB offline Hacker tools   //   F8 session   //   F1 close briefing"
-                : $"SHORT MISSION // ONE PLAYER, BOTH ROLES\n\n1. Visit Intake and Archive. Press {interactKey} at each terminal to request the hack.\n\n2. Press TAB for the Hacker tools, then START the queued terminal and wait for it to finish.\n\n3. At Analysis, request synthesis with {interactKey}. Open the Hacker view, authorize it and read the recipe.\n\n4. Back as the Field Agent, enter the reagents: {GameplayInput.Label(GameplayControl.Alpha)} Alpha / {GameplayInput.Label(GameplayControl.Beta)} Beta / {GameplayInput.Label(GameplayControl.Gamma)} Gamma.\n\n5. Pick up the container with {interactKey}. Walk it to Dispatch. Sprint and impacts break it. Deliver with {interactKey}.\n\n6. Finish both hacks and the delivery. Red Alert begins. Interact at Dispatch again to extract.\n\nBioprocess, the containment reagent and the two-Agent switch need the full mission.\n\nMOVE  {GameplayInput.Label(GameplayControl.Forward)} {GameplayInput.Label(GameplayControl.Left)} {GameplayInput.Label(GameplayControl.Backward)} {GameplayInput.Label(GameplayControl.Right)}   //   SPRINT {GameplayInput.Label(GameplayControl.Sprint)}   //   CROUCH {GameplayInput.Label(GameplayControl.Crouch)}\nINTERACT {interactKey}   //   LIGHT {GameplayInput.Label(GameplayControl.Flashlight)}   //   SETTINGS F10\nTAB Field Agent / Hacker   //   F9 restart short mission   //   F1 close briefing";
+                ? $"FULL MISSION // ONE HACKER, TWO OR THREE FIELD AGENTS\n\n1. Request terminal hacks at the three terminals with {interactKey}. The Hacker starts each one by solving a 3-symbol sequence lock.\n\n2. Request synthesis at Analysis and Bioprocess. The Hacker authorizes and reads the recipe.\n\n3. Enter reagents: {GameplayInput.Label(GameplayControl.Alpha)} Alpha / {GameplayInput.Label(GameplayControl.Beta)} Beta / {GameplayInput.Label(GameplayControl.Gamma)} Gamma. A wrong input resets the sequence.\n\n4. Carry containers to Dispatch. WALK. Sprint, impacts and {GameplayInput.Label(GameplayControl.DropContainer)} break them.\n\n5. Two distinct Agents activate the containment consoles, then synthesize the special reagent.\n\n6. Finish every objective. Red Alert gives 120 seconds: every Agent walks through the Dispatch exit airlock.\n\nMOVE  {GameplayInput.Label(GameplayControl.Forward)} {GameplayInput.Label(GameplayControl.Left)} {GameplayInput.Label(GameplayControl.Backward)} {GameplayInput.Label(GameplayControl.Right)}   //   SPRINT {GameplayInput.Label(GameplayControl.Sprint)}   //   CROUCH {GameplayInput.Label(GameplayControl.Crouch)}\nINTERACT {interactKey}   //   LIGHT {GameplayInput.Label(GameplayControl.Flashlight)}   //   SETTINGS F10\nTAB offline Hacker tools   //   F8 session   //   F1 close briefing"
+                : $"SHORT MISSION // ONE PLAYER, BOTH ROLES\n\n1. Visit Intake and Archive. Press {interactKey} at each terminal to request the hack.\n\n2. Press TAB for the Hacker tools, press START on the queued terminal and enter the 3-symbol code (keys 1-4) before it times out.\n\n3. At Analysis, request synthesis with {interactKey}. Open the Hacker view, authorize it and read the recipe.\n\n4. Back as the Field Agent, enter the reagents: {GameplayInput.Label(GameplayControl.Alpha)} Alpha / {GameplayInput.Label(GameplayControl.Beta)} Beta / {GameplayInput.Label(GameplayControl.Gamma)} Gamma.\n\n5. Pick up the container with {interactKey}. Walk it to Dispatch. Sprint and impacts break it. Deliver with {interactKey}.\n\n6. Finish both hacks and the delivery. Red Alert gives 120 seconds: walk through the open exit airlock in Dispatch.\n\nBioprocess, the containment reagent and the two-Agent switch need the full mission.\n\nMOVE  {GameplayInput.Label(GameplayControl.Forward)} {GameplayInput.Label(GameplayControl.Left)} {GameplayInput.Label(GameplayControl.Backward)} {GameplayInput.Label(GameplayControl.Right)}   //   SPRINT {GameplayInput.Label(GameplayControl.Sprint)}   //   CROUCH {GameplayInput.Label(GameplayControl.Crouch)}\nINTERACT {interactKey}   //   LIGHT {GameplayInput.Label(GameplayControl.Flashlight)}   //   SETTINGS F10\nTAB Field Agent / Hacker   //   F9 restart short mission   //   F1 close briefing";
         }
 
         // Names the exact next control so the mission never stalls on a hidden step.
@@ -665,9 +651,11 @@ namespace BlindProtocol.UI
                     case TerminalPhase.Available: open ??= computer; break;
                 }
             }
-            if (requested != null) return "NEXT: TAB > HACKER VIEW > START " + requested.DisplayName;
+            if (requested != null) return manager.OfflineLocalTools
+                ? "NEXT: TAB > HACKER VIEW > START " + requested.DisplayName + " AND SOLVE THE LOCK"
+                : "NEXT: THE HACKER STARTS " + requested.DisplayName;
             if (open != null) return "NEXT: [" + interactKey + "] REQUEST THE HACK AT " + open.DisplayName;
-            if (manager.MissionComplete) return "NEXT: [" + interactKey + "] AT DISPATCH TO EXTRACT";
+            if (manager.MissionComplete) return "NEXT: WALK THROUGH THE EXIT AIRLOCK IN DISPATCH";
             return string.Empty;
         }
 
@@ -720,6 +708,8 @@ namespace BlindProtocol.UI
                     return VisualTheme.Amber;
                 case PrototypeExtraction:
                     return manager.CarryingChemical || manager.MissionComplete ? VisualTheme.Success : VisualTheme.TextMuted;
+                case PrototypeExitDoor exit:
+                    return exit.IsOpen ? VisualTheme.Success : VisualTheme.Danger;
                 default:
                     return VisualTheme.Cyan;
             }
@@ -753,13 +743,17 @@ namespace BlindProtocol.UI
             foreach ((PrototypeComputer computer, ButtonBinding binding) in computerButtons)
             {
                 TerminalPhase phase = manager.GetTerminalPhase(computer);
-                binding.Button.interactable = phase == TerminalPhase.Requested || phase == TerminalPhase.Processing;
+                bool solving = manager.PuzzleComputerId == computer.Id;
+                // One sequence lock at a time: other requests wait in the queue.
+                binding.Button.interactable = phase == TerminalPhase.Processing
+                    || (phase == TerminalPhase.Requested && !manager.Puzzle.Active);
                 binding.Label.text = phase switch
                 {
                     TerminalPhase.NotRequired => computer.DisplayName + " // NOT REQUIRED",
                     TerminalPhase.Complete => computer.DisplayName + " // HACKED",
                     TerminalPhase.Processing => $"CANCEL {computer.DisplayName} // {manager.ActiveHackProgress * 100f:0}% RISK {manager.ActiveHackRisk:0}",
-                    TerminalPhase.Requested => $"START {computer.DisplayName} // QUEUED {QueuePosition(computer.Id)}",
+                    TerminalPhase.Requested => solving ? $"SOLVING LOCK // {computer.DisplayName}"
+                        : $"START {computer.DisplayName} // QUEUED {manager.GetQueuePosition(computer.Id)}",
                     _ => computer.DisplayName + " // WAITING FOR FIELD AGENT"
                 };
                 binding.Label.color = phase switch
@@ -769,7 +763,7 @@ namespace BlindProtocol.UI
                     TerminalPhase.Requested => VisualTheme.Amber,
                     _ => VisualTheme.TextMuted
                 };
-                priorityButtons[computer].Button.interactable = phase == TerminalPhase.Requested;
+                priorityButtons[computer].Button.interactable = phase == TerminalPhase.Requested && !solving;
             }
 
             foreach ((PrototypeChemicalStation station, ButtonBinding binding) in chemicalButtons)
@@ -859,16 +853,11 @@ namespace BlindProtocol.UI
             return builder.ToString();
         }
 
-        private int QueuePosition(string computerId)
-        {
-            for (int index = 0; index < manager.PendingHacks.Count; index++) if (manager.PendingHacks[index].ComputerId == computerId) return index + 1;
-            return 0;
-        }
-
         private void HandleComputer(PrototypeComputer computer)
         {
             if (manager.ActiveHack == computer) manager.CancelActiveHack(true);
-            else manager.HackPuzzle(computer);
+            else manager.BeginHackPuzzle(computer);
+            Refresh();
         }
 
         private TMPro.TMP_FontAsset CreateRuntimeFont()
@@ -917,7 +906,7 @@ namespace BlindProtocol.UI
             RectTransform rect = text.rectTransform;
             float left = offsetMin.x;
             float right = -offsetMax.x;
-            float top = -offsetMin.y;
+            float top = -offsetMax.y;
             rect.anchorMin = new Vector2(0f, 1f);
             rect.anchorMax = new Vector2(1f, 1f);
             rect.pivot = new Vector2(.5f, 1f);
@@ -1106,6 +1095,10 @@ namespace BlindProtocol.UI
                 : manager.EscapeActive ? VisualTheme.Amber : VisualTheme.TextMuted;
             AddQuad(vertexHelper, ToMap(rect, manager.ExtractionPosition), new Vector2(15f, 4f), extractionColor);
             AddQuad(vertexHelper, ToMap(rect, manager.ExtractionPosition), new Vector2(4f, 15f), extractionColor);
+            // The exit airlock: a framed square, red while locked and green once objectives are done.
+            Vector2 exit = ToMap(rect, manager.ExitPosition);
+            AddQuad(vertexHelper, exit, Vector2.one * 15f, manager.MissionComplete ? VisualTheme.Success : VisualTheme.Danger);
+            AddQuad(vertexHelper, exit, Vector2.one * 9f, VisualTheme.Background);
         }
 
         private void AddFacingMarker(VertexHelper helper, Rect rect, Transform target, Color markerColor, float size, bool diamond = false)
@@ -1170,7 +1163,7 @@ namespace BlindProtocol.UI
 
     public static class VisualTheme
     {
-        public const string BuildStamp = "BP-07..09 BUILD 7 // 2026-12-10";
+        public const string BuildStamp = "BP-01..11 BUILD 8 // 2026-12-10";
 
         public static readonly Color Background = Hex(0x071014);
         public static readonly Color Panel = Hex(0x101A20);
@@ -1278,14 +1271,16 @@ namespace BlindProtocol.UI
         public static void StyleButton(Button button, Image image, bool primary = false)
         {
             if (button == null || image == null) return;
+            // Flat buttons on every screen; hover and press brighten instead of fading out.
+            image.sprite = null;
             image.color = primary ? WithAlpha(Cyan, .22f) : PanelRaised;
             ColorBlock colors = button.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = WithAlpha(Cyan, .35f);
-            colors.selectedColor = WithAlpha(Cyan, .3f);
-            colors.pressedColor = WithAlpha(Cyan, .5f);
-            colors.disabledColor = new Color(1f, 1f, 1f, .35f);
-            colors.colorMultiplier = 1f;
+            colors.normalColor = new Color(.5f, .5f, .5f, 1f);
+            colors.highlightedColor = new Color(.8f, 1f, 1.05f, 1f);
+            colors.selectedColor = new Color(.75f, .9f, .95f, 1f);
+            colors.pressedColor = new Color(1f, 1.3f, 1.4f, 1f);
+            colors.disabledColor = new Color(.5f, .5f, .5f, .4f);
+            colors.colorMultiplier = 2f;
             colors.fadeDuration = .08f;
             button.colors = colors;
         }

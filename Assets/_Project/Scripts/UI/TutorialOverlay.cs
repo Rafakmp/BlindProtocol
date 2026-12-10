@@ -11,7 +11,7 @@ namespace BlindProtocol.UI
     // Skippable short tutorial. Every step reads a real mission state change, not proximity or text.
     public sealed class TutorialOverlay : MonoBehaviour
     {
-        private const float TutorialSeconds = 300f;
+        // Built to take about two to three minutes. The card never closes on its own before completion.
         private const float CompleteSeconds = 6f;
         private struct Step
         {
@@ -27,7 +27,7 @@ namespace BlindProtocol.UI
         private TextMeshProUGUI timerText;
         private TextMeshProUGUI progressText;
         private bool running;
-        private float endsAt;
+        private float startedAt;
         private float completeUntil;
         private bool completionShown;
         private int stepIndex;
@@ -50,7 +50,7 @@ namespace BlindProtocol.UI
             running = true;
             completionShown = false;
             stepIndex = 0;
-            endsAt = Time.unscaledTime + TutorialSeconds;
+            startedAt = Time.unscaledTime;
             completeUntil = 0f;
             heading.text = "FIELD TRAINING";
             heading.color = new Color(.35f, .9f, 1f);
@@ -76,14 +76,14 @@ namespace BlindProtocol.UI
             // Keep the training card off the Hacker controls. Progress still advances in the background.
             bool showPanel = !manager.HackerView;
             if (panel.activeSelf != showPanel) panel.SetActive(showPanel);
-            float remaining = Mathf.Max(0f, endsAt - Time.unscaledTime);
+            int elapsed = Mathf.FloorToInt(Time.unscaledTime - startedAt);
             if (completionShown)
             {
                 timerText.text = "TRAINING COMPLETE";
                 if (Time.unscaledTime >= completeUntil) { running = false; panel.SetActive(false); }
                 return;
             }
-            timerText.text = remaining > 0f ? $"TRAINING {remaining:0}s  //  SKIP OR RESTART ANY TIME" : "TRAINING TIMER ENDED";
+            timerText.text = $"ABOUT 3 MINUTES // {elapsed / 60}:{elapsed % 60:00} // SKIP OR RESTART ANY TIME";
             if (manager == null || manager.EscapeComplete)
             {
                 ShowComplete();
@@ -96,14 +96,6 @@ namespace BlindProtocol.UI
                 panel.SetActive(false);
                 return;
             }
-            if (remaining <= 0f)
-            {
-                timerText.text = "TRAINING TIMER ENDED // F1 OPENS THE BRIEFING";
-                running = false;
-                panel.SetActive(false);
-                return;
-            }
-
             // Skip every step that the player already finished, even before its instruction appeared.
             for (int guard = 0; guard < 32 && stepIndex < steps.Count && steps[stepIndex].Done(); guard++) stepIndex++;
             if (stepIndex >= steps.Count)
@@ -150,7 +142,7 @@ namespace BlindProtocol.UI
             {
                 Text = () => manager.GetTerminalPhase(FindComputer("pc-alpha")) == TerminalPhase.Processing
                     ? $"INTAKE IS PROCESSING // {manager.ActiveHackProgress * 100f:0}%. Wait for it to finish, then press Tab."
-                    : "PROCESS THE INTAKE HACK // Press Tab for Hacker view. Press START on Intake.",
+                    : "PROCESS THE INTAKE HACK // Press Tab for Hacker view, press START on Intake, then enter the 3-symbol code with keys 1-4.",
                 Done = () => { PrototypeComputer pc = FindComputer("pc-alpha"); return pc != null && pc.Completed; }
             });
             steps.Add(new Step
@@ -158,7 +150,7 @@ namespace BlindProtocol.UI
                 Text = () => manager.GetTerminalPhase(FindComputer("pc-beta")) == TerminalPhase.Processing
                     ? $"ARCHIVE IS PROCESSING // {manager.ActiveHackProgress * 100f:0}%. Wait for completion."
                     : manager.GetTerminalPhase(FindComputer("pc-beta")) == TerminalPhase.Requested
-                        ? "PROCESS THE ARCHIVE HACK // Press Tab for Hacker view. Press START on Archive."
+                        ? "PROCESS THE ARCHIVE HACK // Press Tab for Hacker view. Press START on Archive and solve its sequence lock."
                         : "REQUEST THE ARCHIVE HACK // Walk to Archive and press " +
                           GameplayInput.Label(GameplayControl.Interact) + ". Process it in Hacker view.",
                 Done = () => { PrototypeComputer pc = FindComputer("pc-beta"); return pc != null && pc.Completed; }
@@ -187,7 +179,7 @@ namespace BlindProtocol.UI
             steps.Add(new Step
             {
                 Text = () => manager.MissionComplete
-                    ? "EXTRACT // Red Alert is active. Press " + GameplayInput.Label(GameplayControl.Interact) + " at Dispatch."
+                    ? "EXTRACT // Red Alert is active. Walk through the open exit airlock beside the Dispatch pad."
                     : "EXTRACT // Finish both hacks and the delivery first.",
                 Done = () => manager.EscapeComplete
             });
@@ -198,7 +190,7 @@ namespace BlindProtocol.UI
             steps.Add(new Step
             {
                 Text = () => "REQUEST THE THREE TERMINAL HACKS // Press " + GameplayInput.Label(GameplayControl.Interact) +
-                    " at each terminal. Process them in Hacker view with Tab.",
+                    " at each terminal. The Hacker starts each one by solving a 3-symbol sequence lock.",
                 Done = () => manager.CompletedPcs >= manager.RequiredPcs
             });
             steps.Add(new Step
@@ -208,7 +200,7 @@ namespace BlindProtocol.UI
             });
             steps.Add(new Step
             {
-                Text = () => "TWO-AGENT SWITCH // Two distinct Field Agents activate the containment consoles within 8 seconds.",
+                Text = () => $"TWO-AGENT SWITCH // Two distinct Field Agents activate the containment consoles within {manager.Difficulty.synchronizationSeconds:0.#} seconds.",
                 Done = () => manager.SwitchComplete
             });
             steps.Add(new Step
@@ -218,7 +210,7 @@ namespace BlindProtocol.UI
             });
             steps.Add(new Step
             {
-                Text = () => "EXTRACT // Press " + GameplayInput.Label(GameplayControl.Interact) + " at Dispatch when every objective is complete.",
+                Text = () => "EXTRACT // When every objective is complete, all Field Agents walk through the Dispatch exit airlock.",
                 Done = () => manager.EscapeComplete
             });
         }
@@ -230,7 +222,7 @@ namespace BlindProtocol.UI
         {
             if (Station == null) return "open the Hacker view";
             IReadOnlyList<ChemicalReagent> recipe = manager.GetRecipeForTraining(Station);
-            if (recipe.Count == 0) return "press Tab and read the recipe in Hacker view";
+            if (recipe.Count == 0) return (manager.OfflineLocalTools ? "press Tab and read the recipe in Hacker view" : "ask the Hacker for the recipe");
             string text = string.Empty;
             for (int index = 0; index < recipe.Count; index++)
                 text += (index == 0 ? string.Empty : " - ") + GameplayInput.Label(recipe[index] switch
@@ -239,7 +231,7 @@ namespace BlindProtocol.UI
                     ChemicalReagent.Beta => GameplayControl.Beta,
                     _ => GameplayControl.Gamma
                 });
-            return string.IsNullOrEmpty(text) ? "press Tab and read the recipe in Hacker view" : text;
+            return string.IsNullOrEmpty(text) ? (manager.OfflineLocalTools ? "press Tab and read the recipe in Hacker view" : "ask the Hacker for the recipe") : text;
         }
 
         private void Build()

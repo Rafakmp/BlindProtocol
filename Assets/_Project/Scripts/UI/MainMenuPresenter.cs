@@ -35,7 +35,7 @@ namespace BlindProtocol.UI
         private bool previousAudioPause;
 
         // Visible on screen so the player can tell one build from another.
-        public const string BuildStamp = "BP-07..09 BUILD 7 // 2026-12-10";
+        public const string BuildStamp = VisualTheme.BuildStamp;
 
         public bool IsOpen => open;
 
@@ -56,7 +56,9 @@ namespace BlindProtocol.UI
             onlineStatus.text = session.Status;
             createButton.interactable = !busy && !session.HasSession;
             joinButton.interactable = !busy && !session.HasSession && !string.IsNullOrWhiteSpace(codeInput.text);
-            backButton.interactable = !busy;
+            // While connecting, Back becomes Cancel.
+            backButton.interactable = !busy || session.CanCancel;
+            backButton.GetComponentInChildren<TextMeshProUGUI>().text = busy ? "CANCEL" : "BACK";
             if (session.HasSession) ShowLobby();
         }
 
@@ -121,6 +123,7 @@ namespace BlindProtocol.UI
 
         private void BackToRoot()
         {
+            if (session.IsBusy) { session.CancelOperation(); return; }
             if (session.HasSession) { session.Leave(); return; }
             onlineView.SetActive(false);
             helpView.SetActive(false);
@@ -133,7 +136,12 @@ namespace BlindProtocol.UI
             if (settings != null) settings.OpenMenu();
         }
 
-        private void PlayOffline() => SetOpen(false);
+        private void PlayOffline()
+        {
+            // Never drop the player back into a finished or failed mission.
+            if (manager.EscapeComplete || manager.MissionFailed) manager.RestartShortMission();
+            SetOpen(false);
+        }
 
         private void StartTutorial()
         {
@@ -183,7 +191,7 @@ namespace BlindProtocol.UI
             CreateText(rootView, "Asymmetric cooperative stealth // one Hacker, one to three Field Agents", 22, 46, font, new Color(.72f, .82f, .88f), TextAlignmentOptions.Center);
             firstButton = CreateButton(rootView, "PLAY ONLINE", OpenOnline, font);
             CreateButton(rootView, "HOW TO PLAY", OpenHelp, font);
-            CreateButton(rootView, "TUTORIAL (2 MINUTES)", StartTutorial, font);
+            CreateButton(rootView, "TUTORIAL (2-3 MINUTES)", StartTutorial, font);
             CreateButton(rootView, "SETTINGS", OpenSettings, font);
             CreateButton(rootView, "PLAY OFFLINE (SHORT MISSION)", PlayOffline, font);
             CreateButton(rootView, "EXIT GAME", ExitGame, font);
@@ -203,7 +211,7 @@ namespace BlindProtocol.UI
 
             helpView = CreatePanel("How To Play", new Vector2(900, 0), font);
             CreateText(helpView, "HOW TO PLAY", 42, 66, font, new Color(.35f, .9f, 1f), TextAlignmentOptions.Center);
-            CreateText(helpView, MenuText.HowToPlay(), 18, 430, font, Color.white, TextAlignmentOptions.TopLeft);
+            CreateText(helpView, MenuText.HowToPlay(), 18, 520, font, Color.white, TextAlignmentOptions.TopLeft);
             CreateButton(helpView, "BACK", BackToRoot, font);
             helpView.SetActive(false);
         }
@@ -274,7 +282,7 @@ namespace BlindProtocol.UI
             text.fontSize = 22;
             text.alignment = TextAlignmentOptions.Center;
             text.text = label;
-            text.color = new Color(.03f, .07f, .09f);
+            text.color = VisualTheme.TextMain;
             return button;
         }
 

@@ -16,6 +16,26 @@ namespace BlindProtocol.Tests
 {
     public sealed class PrototypePlayModeSmokeTests
     {
+        private InputSettings.BackgroundBehavior previousBackground;
+        private InputSettings.EditorInputBehaviorInPlayMode previousEditorInput;
+
+        // Batch mode has no focused Game view, which otherwise swallows synthesized keyboard events.
+        [SetUp]
+        public void RouteInputToTheGame()
+        {
+            previousBackground = InputSystem.settings.backgroundBehavior;
+            previousEditorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        }
+
+        [TearDown]
+        public void RestoreInputSettings()
+        {
+            InputSystem.settings.backgroundBehavior = previousBackground;
+            InputSystem.settings.editorInputBehaviorInPlayMode = previousEditorInput;
+        }
+
         [UnitySetUp]
         public IEnumerator FreshMission()
         {
@@ -228,8 +248,8 @@ namespace BlindProtocol.Tests
             Assert.That(manager.RequiredChemicals, Is.EqualTo(1));
             Assert.That(manager.SwitchComplete, Is.False);
             Assert.That(manager.MissionComplete, Is.True);
-            Assert.That(manager.TryCompleteEscape(), Is.False, "Extraction must require the Dispatch pad.");
-            PlaceAgentAtExtraction(manager);
+            Assert.That(manager.TryCompleteEscape(), Is.False, "Extraction must require the exit airlock.");
+            PlaceAgent(manager, manager.ExitPosition);
             Assert.That(manager.TryCompleteEscape(), Is.True);
             manager.ConfigureMission(2);
             Assert.That(manager.RequiredChemicals, Is.EqualTo(3));
@@ -368,17 +388,14 @@ namespace BlindProtocol.Tests
             manager.ActivateConsole(false, "agent-2");
             CompleteChemical(manager, manager.Stations.Find(station => station.Id == "chemical-special"));
 
-            // BP-05: objectives alone are not enough; the Agent must stand on the Dispatch pad.
-            Assert.That(manager.AgentAtExtraction, Is.False);
-            Assert.That(manager.TryCompleteEscape(), Is.False, "Extraction must require the physical pad.");
+            // BP-05: objectives alone are not enough; the Agent must go through the exit airlock.
+            PlaceAgent(manager, manager.ExtractionPosition);
+            Assert.That(manager.AgentThroughExit, Is.False);
+            Assert.That(manager.TryCompleteEscape(), Is.False, "Standing on the delivery pad is not an escape.");
             Assert.That(manager.EscapeComplete, Is.False);
-            CharacterController body = manager.Agent.GetComponent<CharacterController>();
-            body.enabled = false;
-            manager.Agent.transform.position = manager.ExtractionPosition;
-            body.enabled = true;
-            Physics.SyncTransforms();
 
-            Assert.That(manager.AgentAtExtraction, Is.True);
+            PlaceAgent(manager, manager.ExitPosition);
+            Assert.That(manager.AgentThroughExit, Is.True);
             Assert.That(manager.TryCompleteEscape(), Is.True);
             Assert.That(manager.EscapeComplete, Is.True);
             Assert.That(manager.MissionFailed, Is.False, "A completed escape must not fail afterwards.");
@@ -386,15 +403,121 @@ namespace BlindProtocol.Tests
             Assert.That(manager.Guards, Has.All.Matches<PrototypeGuard>(guard => guard.Locomotion.Agent.isStopped));
         }
 
-        private static void PlaceAgentAtExtraction(PrototypeGameManager manager)
+        [UnityTest, Order(6)]
+        public IEnumerator SequenceLockGatesEveryTerminalHack()
+        {
+            yield return null;
+            PrototypeGameManager manager = Object.FindAnyObjectByType<PrototypeGameManager>();
+            manager.ConfigureMission(1);
+            PrototypeComputer first = manager.Computers.Find(item => item.Id == "pc-alpha");
+            PrototypeComputer second = manager.Computers.Find(item => item.Id == "pc-beta");
+
+            Assert.That(manager.BeginHackPuzzle(first), Is.False, "No request means no lock.");
+            manager.RequestHack(first);
+            manager.RequestHack(second);
+            Assert.That(manager.BeginHackPuzzle(first), Is.True);
+            Assert.That(manager.BeginHackPuzzle(second), Is.False, "Only one lock at a time.");
+            Assert.That(manager.ActiveHack, Is.Null, "The hack must not start before the lock is solved.");
+
+            PuzzleSymbol wrong = (PuzzleSymbol)(((int)manager.Puzzle.Code[0] + 1) % HackingPuzzleState.SymbolCount);
+            Assert.That(manager.SubmitPuzzleSymbol(wrong), Is.EqualTo(PuzzleResult.Wrong));
+            Assert.That(manager.ActiveHack, Is.Null);
+
+            SolveLock(manager);
+            Assert.That(manager.ActiveHack, Is.EqualTo(first));
+            Assert.That(manager.BeginHackPuzzle(second), Is.False, "A running hack keeps the next request queued.");
+            manager.CompleteActiveHack();
+            Assert.That(first.Completed, Is.True);
+
+            // Failing the same lock repeatedly drops the request, so it cannot loop forever.
+            float alertBefore = manager.Alert;
+            for (int failure = 0; failure < HackingPuzzleState.MaxFailedLocks; failure++)
+            {
+                Assert.That(manager.BeginHackPuzzle(second), Is.True, "attempt " + failure);
+                PuzzleSymbol bad = (PuzzleSymbol)(((int)manager.Puzzle.Code[0] + 1) % HackingPuzzleState.SymbolCount);
+                for (int mistake = 0; mistake < HackingPuzzleState.MaxMistakes; mistake++) manager.SubmitPuzzleSymbol(bad);
+                Assert.That(manager.Puzzle.Active, Is.False);
+            }
+            Assert.That(manager.GetQueuePosition(second.Id), Is.Zero);
+            Assert.That(manager.Alert, Is.GreaterThan(alertBefore));
+            Assert.That(second.Completed, Is.False);
+        }
+
+        [UnityTest, Order(7)]
+        public IEnumerator ExitAirlockOpensThenFinalExtractionShowsVictoryAndReplayResets()
+        {
+            yield return null;
+            PrototypeGameManager manager = Object.FindAnyObjectByType<PrototypeGameManager>();
+            manager.ConfigureMission(1);
+            Vector3 outside = manager.ExitDoor.transform.position;
+            outside.y = 0f;
+            Vector3 approach = outside + Vector3.forward * 1.2f;
+
+            PlaceAgent(manager, approach);
+            WalkSouth(manager, 2.4f);
+            Assert.That(manager.AgentThroughExit, Is.False, "The locked door must block the Agent.");
+            Assert.That(manager.Agent.transform.position.z, Is.GreaterThan(outside.z));
+
+            CompleteShortObjectives(manager);
+            yield return null;
+            Assert.That(manager.ExitDoor.IsOpen, Is.True);
+            Assert.That(manager.EscapeComplete, Is.False);
+            Assert.That(GameObject.Find("VictoryPanel"), Is.Null);
+
+            PlaceAgent(manager, approach);
+            WalkSouth(manager, 2.4f);
+            Assert.That(manager.AgentThroughExit, Is.True, "The open door must let the Agent walk through.");
+            yield return new WaitForSecondsRealtime(.25f);
+            Assert.That(manager.EscapeComplete, Is.True, "Walking through completes the mission without a key press.");
+            Assert.That(manager.CampaignComplete, Is.True);
+            Assert.That(manager.MissionFailed, Is.False);
+            Assert.That(GameObject.Find("VictoryPanel"), Is.Not.Null);
+
+            manager.ReplayCampaign();
+            yield return new WaitForSecondsRealtime(.25f);
+            manager = Object.FindAnyObjectByType<PrototypeGameManager>();
+            Assert.That(manager.EscapeComplete, Is.False);
+            Assert.That(manager.CampaignComplete, Is.False);
+            Assert.That(manager.CompletedPcs, Is.Zero);
+            Assert.That(GameObject.Find("VictoryPanel"), Is.Null);
+        }
+
+        private static void CompleteShortObjectives(PrototypeGameManager manager)
+        {
+            foreach (PrototypeComputer computer in manager.Computers)
+            {
+                if (!manager.IsRequiredComputer(computer.Id)) continue;
+                manager.RequestHack(computer);
+                Assert.That(manager.BeginHackPuzzle(computer), Is.True);
+                SolveLock(manager);
+                manager.CompleteActiveHack();
+            }
+            CompleteChemical(manager, manager.Stations.Find(station => station.Id == "chemical-a"));
+            Assert.That(manager.MissionComplete, Is.True);
+        }
+
+        private static void SolveLock(PrototypeGameManager manager)
+        {
+            PuzzleSymbol[] code = new PuzzleSymbol[HackingPuzzleState.Length];
+            for (int index = 0; index < code.Length; index++) code[index] = manager.Puzzle.Code[index];
+            foreach (PuzzleSymbol symbol in code) manager.SubmitPuzzleSymbol(symbol);
+        }
+
+        private static void WalkSouth(PrototypeGameManager manager, float distance)
         {
             CharacterController body = manager.Agent.GetComponent<CharacterController>();
-            body.enabled = false;
-            manager.Agent.transform.position = manager.ExtractionPosition;
-            body.enabled = true;
+            for (float walked = 0f; walked < distance; walked += .1f) body.Move(new Vector3(0f, -.02f, -.1f));
             Physics.SyncTransforms();
         }
 
+        private static void PlaceAgent(PrototypeGameManager manager, Vector3 position)
+        {
+            CharacterController body = manager.Agent.GetComponent<CharacterController>();
+            body.enabled = false;
+            manager.Agent.transform.position = position;
+            body.enabled = true;
+            Physics.SyncTransforms();
+        }
         private static void CompleteChemical(PrototypeGameManager manager, PrototypeChemicalStation station)
         {
             if (manager.HackerView) manager.ToggleHackerView();

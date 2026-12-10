@@ -70,20 +70,58 @@ namespace BlindProtocol.UI
             ApplyDisplayMode();
         }
 
-        private void SetDisplay(int mode)
+        // A display change must be confirmed, or it reverts by itself.
+        private const float DisplayConfirmSeconds = 10f;
+        private GameObject keepDisplayButton;
+        private int revertMode;
+        private float revertDeadline;
+        public bool DisplayChangePending => revertDeadline > 0f;
+        public int DisplayMode => displayMode;
+
+        public void SetDisplay(int mode)
         {
-            displayMode = Mathf.Clamp(mode, 0, 1);
+            mode = Mathf.Clamp(mode, 0, 1);
+            if (mode == displayMode) return;
+            if (!DisplayChangePending) revertMode = displayMode;
+            displayMode = mode;
+            ApplyDisplayMode();
+            revertDeadline = mode == revertMode ? 0f : Time.unscaledTime + DisplayConfirmSeconds;
+            RefreshDisplayRow();
+        }
+
+        // Only a confirmed mode is saved.
+        public void KeepDisplayMode()
+        {
+            revertDeadline = 0f;
             PlayerPrefs.SetInt(DisplayKey, displayMode);
             PlayerPrefs.Save();
+            RefreshDisplayRow();
+        }
+
+        public void RevertDisplayMode()
+        {
+            if (!DisplayChangePending) return;
+            revertDeadline = 0f;
+            displayMode = revertMode;
             ApplyDisplayMode();
-            if (displayStatus != null) displayStatus.text = DisplayLabel();
+            RefreshDisplayRow();
+        }
+
+        private void RefreshDisplayRow()
+        {
+            if (displayStatus == null) return;
+            displayStatus.text = DisplayChangePending
+                ? $"{DisplayLabel()} // keep it? Reverting in {Mathf.CeilToInt(revertDeadline - Time.unscaledTime)}s"
+                : DisplayLabel();
+            keepDisplayButton.SetActive(DisplayChangePending);
         }
 
         private string DisplayLabel() => "Display: " + (displayMode == 0 ? "Fullscreen" : "Windowed small (1280x720)");
 
         private void ApplyDisplayMode()
         {
-            if (Application.isEditor) return;
+            // An explicit -screen-width on the command line wins over the saved choice.
+            if (Application.isEditor || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-screen-width") >= 0) return;
             if (displayMode == 0)
                 Screen.SetResolution(Screen.currentResolution.width, Screen.currentResolution.height, FullScreenMode.FullScreenWindow);
             else
@@ -101,9 +139,13 @@ namespace BlindProtocol.UI
             else
             {
                 if (Keyboard.current?.f10Key.wasPressedThisFrame == true) SetOpen(!panel.activeSelf);
-                if (Keyboard.current?.f9Key.wasPressedThisFrame == true && panel.activeSelf) SetOpen(false);
             }
             if (paused && !CanPauseWorld) RestoreTime();
+            if (DisplayChangePending)
+            {
+                if (Time.unscaledTime >= revertDeadline) RevertDisplayMode();
+                else RefreshDisplayRow();
+            }
             if (manager.FieldMessage != lastMessage)
             {
                 lastMessage = manager.FieldMessage;
@@ -111,7 +153,11 @@ namespace BlindProtocol.UI
             }
             caption.text = (manager.RedAlert ? "[ALARM] SECURITY LOCKDOWN\n" : string.Empty)
                 + (Time.unscaledTime < captionUntil ? lastMessage : string.Empty);
-            caption.gameObject.SetActive(subtitles && !panel.activeSelf && caption.text.Length > 0);
+            // Captions stay off menus and end screens, and sit in free space for each role.
+            bool blocked = panel.activeSelf || manager.MenuOpen || manager.EscapeComplete || manager.MissionFailed;
+            caption.rectTransform.anchorMin = manager.HackerView ? new Vector2(.02f, 0f) : new Vector2(.2f, .16f);
+            caption.rectTransform.anchorMax = manager.HackerView ? new Vector2(.65f, .095f) : new Vector2(.8f, .235f);
+            caption.gameObject.SetActive(subtitles && !blocked && caption.text.Length > 0);
         }
 
         private bool CanPauseWorld => MultiplayerSessionController.Instance == null
@@ -120,6 +166,7 @@ namespace BlindProtocol.UI
         private void SetOpen(bool open)
         {
             if (!open) CancelRebinding("Binding change cancelled.");
+            if (!open) RevertDisplayMode();
             panel.SetActive(open);
             inputShield.SetActive(open);
             if (open && !paused && CanPauseWorld)
@@ -186,6 +233,12 @@ namespace BlindProtocol.UI
             contentObject.GetComponent<UnityEngine.UI.ContentSizeFitter>().verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
             AddText("ACCESSIBILITY AND SETTINGS // F10", 28, 70);
             values = AddText(string.Empty, 20, 210);
+            // Display first, so the confirm button is visible without scrolling.
+            displayStatus = AddText(DisplayLabel(), 18, 28);
+            keepDisplayButton = AddButton("KEEP THIS DISPLAY", KeepDisplayMode).transform.parent.gameObject;
+            keepDisplayButton.SetActive(false);
+            AddButton("Display: fullscreen", () => SetDisplay(0));
+            AddButton("Display: windowed small (1280x720)", () => SetDisplay(1));
             AddButton("Sensitivity -", () => { sensitivity = Mathf.Max(.03f, sensitivity - .02f); Apply(); });
             AddButton("Sensitivity +", () => { sensitivity = Mathf.Min(.4f, sensitivity + .02f); Apply(); });
             AddButton("Invert Y", () => { invertY = !invertY; Apply(); });
@@ -194,9 +247,6 @@ namespace BlindProtocol.UI
             AddButton("Text size", () => { textScale = textScale >= 1.4f ? 1f : textScale + .2f; Apply(); });
             AddButton("High contrast markers", () => { highContrast = !highContrast; Apply(); });
             AddButton("Subtitles / event captions", () => { subtitles = !subtitles; Apply(); });
-            AddButton("Display: fullscreen", () => SetDisplay(0));
-            AddButton("Display: windowed small (1280x720)", () => SetDisplay(1));
-            displayStatus = AddText(DisplayLabel(), 18, 28);
             AddButton("Next mission difficulty", () =>
             {
                 PlayerPrefs.SetInt(MissionConfiguration.DifficultyKey, ((int)MissionConfiguration.Selected + 1) % 3);
@@ -214,7 +264,7 @@ namespace BlindProtocol.UI
                 GameplayInput.ResetBindings();
                 RefreshBindings();
             });
-            AddButton("RESUME [F9]", () => SetOpen(false));
+            AddButton("RESUME [F10]", () => SetOpen(false));
             caption = AddText(string.Empty, 24, 90);
             caption.transform.SetParent(canvasObject.transform, false);
             RectTransform captionRect = caption.rectTransform;
@@ -338,7 +388,7 @@ namespace BlindProtocol.UI
         private void Refresh()
         {
             if (values == null) return;
-            values.text = $"{(paused ? "MISSION PAUSED" : "ONLINE MISSION CONTINUES")} // F9 close\nSensitivity: {sensitivity:0.00} // Invert Y: {(invertY ? "ON" : "OFF")}\nAudio: {volume:0%} // Text: {textScale:0.0}x\nContrast: {(highContrast ? "HIGH" : "STANDARD")} // Captions: {(subtitles ? "ON" : "OFF")}\nCurrent difficulty: {manager.DifficultyName}\nNext mission: {MissionConfiguration.Selected} (new start only)\nSettings shared on this computer. Scroll for controls.";
+            values.text = $"{(paused ? "MISSION PAUSED" : "ONLINE MISSION CONTINUES")} // F10 close\nSensitivity: {sensitivity:0.00} // Invert Y: {(invertY ? "ON" : "OFF")}\nAudio: {volume:0%} // Text: {textScale:0.0}x\nContrast: {(highContrast ? "HIGH" : "STANDARD")} // Captions: {(subtitles ? "ON" : "OFF")}\nCurrent difficulty: {manager.DifficultyName}\nNext mission: {MissionConfiguration.Selected} (new start only)\nSettings shared on this computer. Scroll for controls.";
         }
 
         private void OnDestroy()

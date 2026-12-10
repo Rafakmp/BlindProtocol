@@ -72,11 +72,11 @@ namespace BlindProtocol.Multiplayer
         public bool MatchRunning => IsOnline && !hostLost && !IsDisconnected && (AuthoritySnapshot?.Phase == MultiplayerSessionPhase.Running || authority?.Phase == MultiplayerSessionPhase.Running);
         public int ConnectedPlayers => AuthoritySnapshot?.Players?.Count(player => player.Connected) ?? authority?.Players.Count(player => player.Connected) ?? 0;
         public bool LocalPlayerReady => AuthoritySnapshot?.Players?.FirstOrDefault(player => player.PlayerId == LocalPlayerId)?.Ready ?? false;
-        public bool AreAgentsAtExtraction => authority != null
+        public bool AreAgentsThroughExit => authority != null
             && authority.Players.Count(player=>player.Connected && player.Role==MultiplayerRole.Agent) >= (gameManager.Plan.RequiresTwoAgents ? 2 : 1)
             && authority.Players.Where(player=>player.Connected && player.Role==MultiplayerRole.Agent)
                 .All(player=>agentPoses.TryGetValue(player.PlayerId,out TransformSnapshot pose)
-                    && Vector3.Distance(pose.Position,gameManager.ExtractionPosition)<=4f);
+                    && gameManager.IsThroughExit(pose.Position));
 
         public void Initialize(PrototypeGameManager manager)
         {
@@ -118,8 +118,16 @@ namespace BlindProtocol.Multiplayer
             BroadcastSnapshot();
         }
 
-        public async void Host() => await RunOperation(HostAsync);
-        public async void Join(string code) => await RunOperation(() => JoinAsync(code));
+        // Creating and joining can be cancelled, and time out, so the menu is never stuck on "busy".
+        private const int ConnectTimeoutSeconds = 30;
+        private int operationAttempt;
+        private Task abandonedOperation;
+        private TaskCompletionSource<bool> cancelRequest;
+        public bool CanCancel => IsBusy && cancelRequest != null;
+        public void CancelOperation() => cancelRequest?.TrySetResult(true);
+
+        public async void Host() => await RunOperation(HostAsync, true);
+        public async void Join(string code) => await RunOperation(() => JoinAsync(code), true);
         public async void HostLan(ushort port = DefaultLanPort) => await RunOperation(() => HostLanAsync(port));
         public async void JoinLan(string address, ushort port = DefaultLanPort) => await RunOperation(() => JoinLanAsync(address, port));
         public async void Leave() => await RunOperation(LeaveAsync);
@@ -141,10 +149,13 @@ namespace BlindProtocol.Multiplayer
             if (!CanStart || !authority.TryStart(NetworkManager.ServerClientId)) return;
             int agents = authority.Players.Count(player => player.Connected && player.Role == MultiplayerRole.Agent);
             gameManager.ConfigureMission(agents);
+            // A rematch must use a newer correction revision, or clients would never be moved to spawn.
+            Dictionary<string, uint> previous = agentPoses.ToDictionary(pair => pair.Key, pair => pair.Value.CorrectionRevision);
             agentPoses.Clear(); poseTimes.Clear();
             foreach (var player in authority.Players.Where(player => player.Connected && player.Role == MultiplayerRole.Agent))
             {
-                agentPoses[player.PlayerId] = new TransformSnapshot { Id=player.PlayerId, Position=gameManager.Layout.AgentSpawn, CorrectionRevision=1 };
+                uint revision = previous.TryGetValue(player.PlayerId, out uint last) ? PoseCorrectionProtocol.Next(last) : 1;
+                agentPoses[player.PlayerId] = new TransformSnapshot { Id=player.PlayerId, Position=gameManager.Layout.AgentSpawn, CorrectionRevision=revision };
                 poseTimes[player.PlayerId] = Time.unscaledTimeAsDouble;
             }
             if (session is IHostSession hostSession)
@@ -158,6 +169,24 @@ namespace BlindProtocol.Multiplayer
             BroadcastSnapshot();
         }
 
+        public bool CanReturnToLobby => IsHost && authority != null && authority.Phase != MultiplayerSessionPhase.Lobby
+            && (gameManager.EscapeComplete || gameManager.MissionFailed);
+
+        // Authoritative rematch: the host clears the mission and brings the same squad back to the lobby.
+        public async void ReturnToLobby()
+        {
+            if (!CanReturnToLobby || !authority.ReturnToLobby(NetworkManager.ServerClientId)) return;
+            gameManager.ConfigureMission(1);
+            Status = "Squad back in the lobby — code " + JoinCode;
+            BroadcastSnapshot();
+            if (session is IHostSession hostSession)
+            {
+                hostSession.IsLocked = false;
+                try { await hostSession.SavePropertiesAsync(); }
+                catch (Exception exception) { UnityEngine.Debug.LogWarning("Lobby reopened, but session unlock failed: " + exception.Message); }
+            }
+        }
+
         public bool TryRouteAgentCommand(MultiplayerCommandType type, string targetId = null, int value = 0)
         {
             if (!HasSession || IsHost || executingAuthorityCommand) return false;
@@ -166,18 +195,59 @@ namespace BlindProtocol.Multiplayer
             return true;
         }
 
-        private async Task RunOperation(Func<Task> operation)
+        private async Task RunOperation(Func<Task> operation, bool connecting = false)
         {
             if (IsBusy) return;
             IsBusy = true;
             gameManager.RefreshInputOwnership();
-            try { await operation(); }
+            cancelRequest = connecting ? new TaskCompletionSource<bool>() : null;
+            try
+            {
+                // A cancelled attempt may still be running inside the service; let it unwind first.
+                if (connecting && abandonedOperation != null && !abandonedOperation.IsCompleted)
+                {
+                    Status = "Closing the previous attempt…";
+                    await Task.WhenAny(abandonedOperation, Task.Delay(TimeSpan.FromSeconds(5)));
+                }
+                operationAttempt++;
+                Task running = operation();
+                if (connecting)
+                {
+                    Task finished = await Task.WhenAny(running, cancelRequest.Task, Task.Delay(TimeSpan.FromSeconds(ConnectTimeoutSeconds)));
+                    if (finished != running)
+                    {
+                        operationAttempt++;
+                        abandonedOperation = running;
+                        _ = running.ContinueWith(task => { _ = task.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+                        CleanupSession(finished == cancelRequest.Task ? "Cancelled. Create a room or join with a code."
+                            : ConnectionErrorText.Describe(nameof(TimeoutException), null, false));
+                        return;
+                    }
+                }
+                await running;
+            }
             catch (Exception exception)
             {
-                Status = "Connection failed: " + exception.Message;
-                UnityEngine.Debug.LogException(exception);
+                UnityEngine.Debug.LogWarning("[Blind Protocol] Session operation failed: " + exception);
+                string code = exception is SessionException sessionError ? sessionError.Error.ToString() : exception.GetType().Name;
+                // LAN, leave and reconnect errors are written by this class and need no translation.
+                string text = connecting ? ConnectionErrorText.Describe(code, exception.Message,
+                    Application.internetReachability == NetworkReachability.NotReachable) : exception.Message;
+                // A failed create or join leaves nothing half-open behind.
+                if (connecting || (lanMode && !IsOnline && !IsDisconnected)) CleanupSession(text); else Status = text;
             }
-            finally { IsBusy = false; gameManager.RefreshInputOwnership(); }
+            finally
+            {
+                cancelRequest = null;
+                IsBusy = false;
+                gameManager.RefreshInputOwnership();
+            }
+        }
+
+        private static async Task LeaveQuietly(ISession stale)
+        {
+            try { await stale.LeaveAsync(); }
+            catch (Exception exception) { UnityEngine.Debug.LogWarning("Could not leave an abandoned session: " + exception.GetType().Name); }
         }
 
         private async Task InitializeServicesAsync()
@@ -208,12 +278,14 @@ namespace BlindProtocol.Multiplayer
                 GameObject networkObject = new("Blind Protocol Network");
                 UnityTransport transport = networkObject.AddComponent<UnityTransport>();
                 networkManager = networkObject.AddComponent<NetworkManager>();
+                // A NetworkManager added from code has no config object yet.
+                networkManager.NetworkConfig ??= new NetworkConfig();
                 networkManager.NetworkConfig.NetworkTransport = transport;
                 DontDestroyOnLoad(networkObject);
             }
 
             networkManager.NetworkConfig.ConnectionApproval = true;
-            networkManager.NetworkConfig.ProtocolVersion = 2; // Phase 5 pose-correction acknowledgement and mission-variant schema.
+            networkManager.NetworkConfig.ProtocolVersion = 3; // Snapshot adds the hack queue, sequence lock and campaign result.
             networkManager.NetworkConfig.EnableSceneManagement = false;
             networkManager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(localPlayerId);
             networkManager.NetworkConfig.PlayerPrefab = null;
@@ -227,7 +299,10 @@ namespace BlindProtocol.Multiplayer
 
         private async Task HostAsync()
         {
+            int attempt = operationAttempt;
+            Status = "Signing in…";
             await InitializeServicesAsync();
+            if (attempt != operationAttempt) return;
             authority = new AuthoritativeSessionState();
             CreateNetworkManager(true);
             SessionOptions options = new SessionOptions
@@ -239,7 +314,9 @@ namespace BlindProtocol.Multiplayer
                 IsLocked = false
             }.WithRelayNetwork();
             Status = "Creating private session…";
-            session = await MultiplayerService.Instance.CreateSessionAsync(options);
+            var created = await MultiplayerService.Instance.CreateSessionAsync(options);
+            if (attempt != operationAttempt) { await LeaveQuietly(created); return; }
+            session = created;
             ObserveSessionLifetime();
             localPlayerId = "hacker-host";
             LocalRole = MultiplayerRole.Hacker;
@@ -255,10 +332,15 @@ namespace BlindProtocol.Multiplayer
         {
             localCorrectionRevision = 0;
             if (string.IsNullOrWhiteSpace(code)) throw new ArgumentException("Enter a session code.");
+            int attempt = operationAttempt;
+            Status = "Signing in…";
             await InitializeServicesAsync();
+            if (attempt != operationAttempt) return;
             CreateNetworkManager(false);
             Status = "Joining private session…";
-            session = await MultiplayerService.Instance.JoinSessionByCodeAsync(code.Trim().ToUpperInvariant(), new JoinSessionOptions { Type = "blind-protocol-phase-4-v1" });
+            var joined = await MultiplayerService.Instance.JoinSessionByCodeAsync(code.Trim().ToUpperInvariant(), new JoinSessionOptions { Type = "blind-protocol-phase-4-v1" });
+            if (attempt != operationAttempt) { await LeaveQuietly(joined); return; }
+            session = joined;
             ObserveSessionLifetime();
             LocalRole = MultiplayerRole.Agent;
             RegisterMessages();

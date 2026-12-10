@@ -248,7 +248,7 @@ namespace BlindProtocol.UI
             text.fontSize = 21;
             text.alignment = TextAlignmentOptions.Center;
             text.text = label;
-            if (buttonSprite != null) text.color = new Color(.03f, .07f, .09f);
+            if (buttonSprite != null) text.color = VisualTheme.TextMain;
             return button;
         }
 

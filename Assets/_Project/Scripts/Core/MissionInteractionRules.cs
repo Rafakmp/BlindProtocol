@@ -5,6 +5,30 @@ namespace BlindProtocol.Core
 {
     public enum TerminalPhase { NotRequired, Available, Requested, Processing, Complete }
 
+    // BP-05: the exit airlock fills the south-east corner of the Dispatch room. Its door faces the
+    // room, and an Agent has extracted once they have walked through it into the chamber.
+    public static class ExitAirlockRules
+    {
+        public const float WestOffset = 6f;      // chamber west wall, from the room centre
+        public const float DoorOffsetZ = -6f;    // door wall
+        public const float EastOffset = 11.82f;  // inner face of the room side wall
+        public const float SouthOffset = -10.82f; // inner face of the room portal wall
+        public const float DoorWidth = 2.4f;
+
+        public static Vector3 DoorPosition(Vector3 room) => room + new Vector3((WestOffset + EastOffset) * .5f, 0f, DoorOffsetZ);
+
+        public static Vector3 ChamberPosition(Vector3 room) =>
+            room + new Vector3((WestOffset + EastOffset) * .5f, 0f, (DoorOffsetZ + SouthOffset) * .5f);
+
+        public static bool IsThrough(Vector3 room, Vector3 position)
+        {
+            Vector3 local = position - room;
+            return local.x > WestOffset && local.x < EastOffset
+                && local.z < DoorOffsetZ - .45f && local.z > SouthOffset - .2f
+                && local.y > -.5f && local.y < 2.5f;
+        }
+    }
+
     // Pure rules for terminal prompts, HUD labels and duplicate-request feedback.
     // Gameplay state stays in PrototypeGameManager; these helpers only read it.
     public static class TerminalStateRules

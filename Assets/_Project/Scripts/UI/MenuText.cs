@@ -20,13 +20,13 @@ namespace BlindProtocol.UI
                 + $"Reagents  {Key(GameplayControl.Alpha)} {Key(GameplayControl.Beta)} {Key(GameplayControl.Gamma)}\n"
                 + $"Break or drop container  {Key(GameplayControl.DropContainer)}\n\n"
                 + "MISSION\n"
-                + "1. Field Agents request Intake and Archive terminal work. The Hacker approves the hack queue.\n"
+                + "1. Field Agents request Intake and Archive terminals. The Hacker presses START and enters a 3-symbol code.\n"
                 + "2. Start the Analysis chemistry station and enter the reagent sequence from the Hacker.\n"
-                + "3. Carry the container to Dispatch without breaking it, then extract.\n"
+                + "3. Carry the container to the Dispatch pad, then walk through the exit airlock.\n"
                 + "Crouching and a switched-off flashlight make you harder to see. Guards hear running and broken containers.\n"
-                + "A loud alert ends in a lockdown; complete the objectives and reach extraction.\n\n"
+                + "Full alert starts a 120 second countdown. Finish the objectives and get every Agent out.\n\n"
                 + "MENU KEYS\n"
-                + "Escape pause    F1 mission briefing    F8 session panel    F10 settings    F9 closes settings";
+                + "Escape pause    F1 mission briefing    F8 session panel    F10 settings (again to close)";
         }
 
         public static string PauseHelp()
@@ -39,7 +39,8 @@ namespace BlindProtocol.UI
                 + $"Reagents  {Key(GameplayControl.Alpha)} {Key(GameplayControl.Beta)} {Key(GameplayControl.Gamma)}\n"
                 + $"Break or drop container  {Key(GameplayControl.DropContainer)}\n\n"
                 + "HACKER\n"
-                + "Use the terminal, camera and door controls on screen. Approve the hack queue and guide the Agents.\n\n"
+                + "START a queued terminal, then enter its 3-symbol code (click or keys 1-4) within 9 seconds.\n"
+                + "Authorize chemistry, watch the map and cameras, control doors and guide the Agents.\n\n"
                 + "ONLINE PAUSE\n"
                 + "The pause menu is local. The mission does not stop for other players.";
         }

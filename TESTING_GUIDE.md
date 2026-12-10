@@ -7,7 +7,7 @@
 1. Open the built player (`BlindProtocol.exe`) or the Unity project.
 2. The main menu appears before the lab. The world is frozen behind it.
 
-Main menu buttons: **PLAY ONLINE**, **HOW TO PLAY**, **TUTORIAL (2 MINUTES)**, **SETTINGS**, **PLAY OFFLINE (SHORT MISSION)**, **EXIT GAME**.
+Main menu buttons: **PLAY ONLINE**, **HOW TO PLAY**, **TUTORIAL (2-3 MINUTES)**, **SETTINGS**, **PLAY OFFLINE (SHORT MISSION)**, **EXIT GAME**.
 
 ## 2. Online flow (two machines)
 
@@ -15,13 +15,13 @@ Host (Hacker):
 1. **PLAY ONLINE** → **CREATE ROOM (HOST AS HACKER)**.
 2. Wait for the status line to show the private session and a room code.
 3. The lobby panel opens with the room code. Press **COPY ROOM CODE** and send it to the other player.
-4. Wait until the Field Agent shows `ONLINE` and `READY`.
+4. Press **READY** yourself (the host must ready up too) and wait until the Field Agent shows `ONLINE` and `READY`.
 
 Joiner (Field Agent):
 1. **PLAY ONLINE** → type the code in **ROOM CODE** → **JOIN WITH CODE**.
 2. When connected, press **READY** in the lobby.
 
-Host then presses **START MATCH** (enabled only when at least one Field Agent is connected and ready).
+Host then presses **START MATCH** (enabled only when at least one Field Agent is connected and every connected player, the host included, is ready).
 
 Check:
 - Two players in total: short mission (2 terminals, 1 reagent, extraction).
@@ -49,12 +49,12 @@ Check:
 - **Escape** opens the pause menu: RESUME (ESC), CONTROLS, SETTINGS, TUTORIAL, LEAVE SESSION (online only).
 - Offline: pause freezes the world and alarm audio, and resume restores them.
 - Online: pause is local only. The other player keeps playing. Shared `Time.timeScale` is not changed.
-- **F10** still opens the settings overlay; **F9** closes it. Use **Display: fullscreen** or **Display: windowed small (1280x720)**: the choice persists between runs and is applied in the built player only.
+- **F10** opens and closes the settings overlay. Use **Display: fullscreen** or **Display: windowed small (1280x720)**, then **KEEP THIS DISPLAY** within 10 seconds, or it reverts. Only a kept choice is saved; it applies in the built player.
 - Settings still contain sensitivity, invert Y, volume, text size, high contrast, subtitles, difficulty and gameplay rebinding.
 
 ## 5. Tutorial
 
-- Start it from the main menu (**TUTORIAL (2 MINUTES)**) or from the pause menu. **F9** restarts it with the mission.
+- Start it from the main menu (**TUTORIAL (2-3 MINUTES)**) or from the pause menu. **F9** restarts it with the mission. It does not close on a timer.
 - Every step follows a real mission state change: intake request, intake completion, archive completion, synthesis, delivery, extraction.
 - The task text changes with the state. For example, after the request it asks for the Hacker START, and during processing it shows the percent.
 - A step that the player already finished is skipped, so the tutorial cannot become stuck.
@@ -73,7 +73,7 @@ Check:
 | Reagents | 1 / 2 / 3 |
 | Break or drop container | G |
 
-Menu keys: Escape pause, F1 briefing, F8 session panel, F10 settings, F9 closes settings. Escape, Tab, F1, F8, F9 and F10 cannot be rebound.
+Menu keys: Escape pause, F1 briefing, F8 session panel, F10 settings (again to close), F9 restarts the offline mission. Escape, Tab, F1, F8, F9 and F10 cannot be rebound.
 
 ## 7. Automated checks that were run (2026-12-08)
 
@@ -183,3 +183,37 @@ Use `Builds/BlindProtocol-Windows-20261210-BP09/BlindProtocol.exe`; the main men
 3. Check a terminal: desk, monitor and keyboard, and the screen colour follows the terminal state.
 4. Look at a guard: humanoid with helmet and visor, and it must still patrol, chase, search and return.
 5. Check that the scene is neither washed out nor too dark, and that all mission colours are still readable.
+
+## 12. Recovery pass, BUILD 8 (2026-12-10)
+
+Build: `Builds/BlindProtocol-Windows-20261210-BP11/BlindProtocol.exe`; the main menu shows `BP-01..11 BUILD 8`.
+
+### 12.1 Automated checks (Unity 6000.5.6f1 batch mode)
+
+- EditMode: 110 passed, 0 failed.
+- PlayMode: 15 passed, 0 failed, 1 skipped (the opt-in screenshot test).
+- `LoopbackMultiplayerTests` runs a whole online match: the game hosts, a bare network client in the same process joins over 127.0.0.1. It covers ready/start, the hack request, sequence lock, chemistry, extraction through the airlock and rematch. It needs a private IPv4 address on the machine.
+- Screenshots on request: set `BP_CAPTURE_DIR`, then run PlayMode with `-testFilter BlindProtocol.Tests.VisualReviewCapture`.
+
+### 12.2 Offline check (about 3 minutes)
+
+1. PLAY OFFLINE. Press **E** at the Intake terminal, **Tab**, press **START** on Intake.
+2. A sequence lock opens. Enter the three symbols shown (click, or keys 1-4) within 9 seconds. A wrong symbol resets the entry; three mistakes or a timeout fail the lock and raise the alert. After three failed locks the request is dropped and must be made again at the terminal.
+3. Repeat for Archive, then do the Analysis reagent and deliver it to the Dispatch pad.
+4. The EXIT door beside the pad turns green and opens. Walk through it. No key press is needed.
+5. PROTOCOL COMPLETE appears. Check both REPLAY CAMPAIGN and RETURN TO MAIN MENU.
+
+### 12.3 Online check (needs two computers)
+
+Nobody has run this yet. Please check, in order:
+
+1. CREATE ROOM shows a code. **This is the first thing to try**: until this pass, hosting and joining crashed before reaching the network, so the Relay path has never run.
+2. JOIN WITH CODE on the second computer. Both players press READY, the Hacker presses START MATCH.
+3. The Agent requests a terminal; the Hacker sees it in the queue and solves the lock.
+4. Finish the mission. The Agent walks through the exit. Both screens show PROTOCOL COMPLETE.
+5. The host presses REPLAY CAMPAIGN: both return to the lobby and can start again.
+6. Also try a wrong code and CANCEL while connecting.
+
+### 12.4 Frame-time measurement
+
+`BlindProtocol.exe -bp-benchmark -bp-profile <name> -screen-width 1920 -screen-height 1080 -screen-fullscreen 1` skips the menus, removes the 60 FPS cap and turns the view. Close after about 40 s; the result is in `%USERPROFILE%\AppData\LocalLow\DefaultCompany\BlindProtocol\Diagnostics\session-<name>-last.json`.

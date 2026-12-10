@@ -191,3 +191,13 @@ Not verified online: the synchronized countdown and the host-only failure were n
 ## Online UI styling, BP-08 (2026-12-10)
 
 The main menu, the room create/join screen, the lobby and the pause/settings overlay now take their colours from the shared `VisualTheme` through `VisualThemeBinder`, which is added to each existing canvas. No online code, room-code parsing, Relay call, ready/start rule, role assignment or session cleanup was changed. The walker only writes colours on near-neutral elements, so status and error colours in the lobby keep their meaning. The online flow itself was not retested with two machines.
+
+## Recovery pass (2026-12-10, BUILD 8)
+
+- Fixed a crash that blocked every host and join: the runtime-added `NetworkManager` had no `NetworkConfig`. Earlier sections describe the online flow from source only; it could not have run.
+- Host must ready up; READY is shown to the host. Lobby hides when the match starts and returns for a rematch (`ReturnToLobby`).
+- Create/join can be cancelled (BACK becomes CANCEL), times out after 30 s, cleans up on failure and shows player-readable errors (`ConnectionErrorText`).
+- Snapshot now carries the hack queue, sequence lock, campaign result and mission time; protocol version 3. All players need this build.
+- Pause unchanged. Tutorial has no timer cut-off and teaches the lock and the exit airlock. Display changes need confirmation or revert after 10 s.
+- Verified: `LoopbackMultiplayerTests` (host side, one process, 127.0.0.1) and EditMode lobby rules.
+- Not verified: Unity Relay sign-in, create and join by code, two computers, three or four players, the game's own client screens.

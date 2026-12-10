@@ -763,3 +763,9 @@ Do not implement BP-02 or anything else yet.
 When BP-01 is complete, stop and show me the report.
 
 **The goal is a reliable, polished vertical slice—not a rushed rewrite of the entire game.**
+
+---
+
+## Status note, 2026-12-10 (the plan above is unchanged)
+
+BP-01 to BP-11 are implemented in source. BP-10 was measured at one offline viewpoint. Online behaviour was checked only over loopback on one machine; the acceptance items that need two computers or a human player are still open. See `IMPLEMENTED_STATUS.md`, last section.

@@ -1,5 +1,35 @@
 # BLIND PROTOCOL — IMPLEMENTATION REPORT
 
+## Current: recovery pass, 2026-12-10, BUILD 8
+
+Per-stage status table and fixed defects: `IMPLEMENTED_STATUS.md`, last section. Manual checks: `TESTING_GUIDE.md`, section 12.
+
+### Validation
+
+| Check | Result |
+|---|---|
+| Unity 6000.5.6f1 batch compile | 0 errors |
+| EditMode | 110/110 passed |
+| PlayMode | 15 passed, 0 failed, 1 skipped (opt-in screenshots) |
+| Windows x64 build | Succeeded, 0 errors, 1 warning (batch-mode build is not signed in to Unity services) |
+| Build smoke launch, 20 s | main menu run: 0 errors, 0 exceptions, clean exit |
+
+### BP-10 frame times, Intel UHD Graphics 770, uncapped, built player
+
+| Resolution | Before p50 / p95 / p99 (ms) | After p50 / p95 / p99 (ms) |
+|---|---|---|
+| 1920×1080 | 12.8 / 14.8 / 15.3 | 8.1 / 9.7 / 10.1 |
+| 1600×900 | not comparable (window opened at 1920×1002) | 6.3 / 7.4 / 7.6 |
+| 1280×720 | 6.5 / 7.4 / 7.6 | 3.5 / 4.5 / 4.8 |
+
+Method: `-bp-benchmark`, offline field view, view turning at the spawn point, guards patrolling, last 1800 frames of a 40 s run. One viewpoint only: the Hacker view with a live camera feed, red alert and online play were not measured.
+
+Build folder: `Builds/BlindProtocol-Windows-20261210-BP11/` (not committed).
+
+---
+
+# Earlier report: BP-07 to BP-09 (historical)
+
 **Date:** 2026-12-10
 **Unity:** 6000.5.6f1
 **This task:** BP-07, BP-08 and BP-09, with BP-01…BP-06 regression checks.

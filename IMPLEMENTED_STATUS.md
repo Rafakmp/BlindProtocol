@@ -286,3 +286,38 @@ BP-09: `M1LabBootstrap.DressRoom` now builds panelled walls, ribs, conduits, por
 Validation: full EditMode suite 93/93 passed. PlayMode fixture 10/12, the same two pre-existing synthesized-input tests fail. Build `Builds/BlindProtocol-Windows-20261210-BP09/`, Succeeded, 0 errors, 1 warning.
 
 Not verified: no visual inspection in a running player, no frame-time measurement, no two-machine online test. BP-10 and BP-11 remain open.
+
+## Recovery pass: BP-01..BP-11, Development Plan and campaign victory (2026-12-10, BUILD 8)
+
+The previous checkpoint (`3bdfb7d`) did not compile. It is repaired. Where earlier sections of this file disagree, this section is current.
+
+Legend: S = in source, C = compiles, T = automated test passes, R = runtime check on this machine, M = multiplayer (loopback on one machine only), P = performance measured.
+
+| Item | S | C | T | R | M | P | Not verified |
+|---|---|---|---|---|---|---|---|
+| BP-01 hack request feedback | yes | yes | yes | PlayMode | loopback | - | client-side screen |
+| BP-02 tutorial | yes | yes | rules only | screenshot of step 1 | - | - | a human run of every step |
+| BP-03 offline role switch | yes | yes | yes | PlayMode | - | - | |
+| BP-04 countdown | yes | yes | yes | PlayMode | - | - | online countdown to failure |
+| BP-05 failure and physical extraction | yes | yes | yes | PlayMode walk through the door | loopback (success) | - | online failure |
+| BP-06 guard search | unchanged | yes | yes (state model) | - | - | - | watching a guard search |
+| BP-07 Hacker map | yes | yes | yes | screenshots | - | - | |
+| BP-08 shared UI | yes | yes | - | screenshots | - | - | hover and pressed states |
+| BP-09 dressing | unchanged | yes | - | screenshots | - | - | |
+| BP-10 performance | yes | yes | budget guard | built player | - | yes | Hacker view, red alert, online |
+| BP-11 sequence lock | yes | yes | yes | PlayMode, screenshot | loopback | - | client-side screen |
+| Campaign victory screen | yes | yes | yes | PlayMode, screenshots | loopback (host) | - | client-side screen |
+| Menu, room code, lobby | yes | yes | lobby rules, loopback | menu screenshots | loopback via LAN host | - | Relay create/join, second computer |
+| Pause, tutorial, display settings | yes | yes | partly | screenshots | - | - | display switching in the player by a human |
+
+Defects fixed in this pass:
+
+- Duplicate and half-written puzzle code (the compile failure); the placeholder puzzle replaced by the real one.
+- Hosting and joining crashed with a NullReferenceException: `NetworkManager.NetworkConfig` was never created.
+- The online host could never be Ready, so a match could not start. Clients never saw terminal requests. Online extraction tested the host's position. No rematch.
+- No exit door existed for BP-05.
+- Main menu button labels were nearly invisible; field HUD title overlapped its subtitle; event messages were shown twice and over menus; the Hacker camera feed was filled by the camera's own lens.
+
+Campaign: the project configures one mission (`CampaignState.ConfiguredMissions`), so its successful extraction completes the campaign. No extra missions were invented.
+
+Render settings changed for BP-10 (`PC_RPAsset`, `PC_Renderer`): shadow map 2048 to 1024, cascades 4 to 2, shadow distance 50 to 30, soft shadows high to low, additional-light shadows off, opaque texture off, SSAO half resolution.

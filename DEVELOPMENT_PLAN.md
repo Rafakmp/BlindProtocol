@@ -87,3 +87,7 @@ Report:
 - Fresh build path and SHA-256, if produced.
 - Known blockers and manual tests for the user.
 - Updated `TESTING_GUIDE.md`, `IMPLEMENTED_STATUS.md`, and `ONLINE_UX_IMPLEMENTATION_REPORT.md`.
+
+## Status note, 2026-12-10 (the plan above is unchanged)
+
+P0, P1 and P2 items are implemented. Still open: creating and joining a real Relay room by code, a two-computer short mission, and human checks of pause, tutorial and display switching. See `ONLINE_UX_IMPLEMENTATION_REPORT.md`, last section.

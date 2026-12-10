@@ -1,6 +1,10 @@
 # BLIND PROTOCOL — IMPLEMENTATION REPORT
 
-## Current: recovery pass, 2026-12-10, BUILD 8
+## Current: BUILD 10 sprint, 2026-12-10
+
+Fixed online sprinting, added remote sprint noise, a countdown banner and an English/Spanish option. EditMode 117/117, PlayMode 16 passed and 1 skipped, Windows build 0 errors and 1 warning (not launched). Online checks are loopback only. Details: `IMPLEMENTED_STATUS.md`, last section.
+
+## Earlier: recovery pass, 2026-12-10, BUILD 8
 
 Per-stage status table and fixed defects: `IMPLEMENTED_STATUS.md`, last section. Manual checks: `TESTING_GUIDE.md`, section 12.
 

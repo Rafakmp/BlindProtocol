@@ -25,6 +25,8 @@ namespace BlindProtocol.Multiplayer
         private const string CommandMessage = "bp-command-v1";
         private const string SnapshotMessage = "bp-snapshot-v1";
         private const float SnapshotInterval = 0.1f;
+        private readonly System.Collections.Generic.Dictionary<string, MovementBudget> movementBudgets = new();
+        private readonly System.Collections.Generic.Dictionary<string, double> sprintNoiseAt = new();
         private const float MaximumAgentSpeed = 7.5f;
         public const ushort DefaultLanPort = 7777;
 
@@ -151,7 +153,7 @@ namespace BlindProtocol.Multiplayer
             gameManager.ConfigureMission(agents);
             // A rematch must use a newer correction revision, or clients would never be moved to spawn.
             Dictionary<string, uint> previous = agentPoses.ToDictionary(pair => pair.Key, pair => pair.Value.CorrectionRevision);
-            agentPoses.Clear(); poseTimes.Clear();
+            agentPoses.Clear(); poseTimes.Clear(); movementBudgets.Clear(); sprintNoiseAt.Clear();
             foreach (var player in authority.Players.Where(player => player.Connected && player.Role == MultiplayerRole.Agent))
             {
                 uint revision = previous.TryGetValue(player.PlayerId, out uint last) ? PoseCorrectionProtocol.Next(last) : 1;
@@ -508,6 +510,8 @@ namespace BlindProtocol.Multiplayer
             AuthoritySnapshot = null;
             agentPoses.Clear();
             poseTimes.Clear();
+            movementBudgets.Clear();
+            sprintNoiseAt.Clear();
             reconnectIdentities.Clear();
             expiredCarriers.Clear();
             commandLimits.Clear();
@@ -670,10 +674,12 @@ namespace BlindProtocol.Multiplayer
                 || command.Position.z < layout.Minimum.y || command.Position.z > layout.Maximum.y || command.Position.y < -.5f || command.Position.y > 4f)
             { CorrectRejectedPose(player.PlayerId); return; }
             if (!agentPoses.ContainsKey(player.PlayerId) && Vector3.Distance(layout.AgentSpawn, command.Position) > 4f) return;
-            if (agentPoses.TryGetValue(player.PlayerId, out TransformSnapshot previous) && poseTimes.TryGetValue(player.PlayerId, out double previousTime))
+            float travelled = 0f;
+            if (agentPoses.TryGetValue(player.PlayerId, out TransformSnapshot previous))
             {
-                float allowance = MaximumAgentSpeed * Mathf.Clamp((float)(now - previousTime), .05f, .5f) + .25f;
-                if (Vector3.Distance(previous.Position, command.Position) > allowance) { CorrectRejectedPose(player.PlayerId); return; }
+                if (!movementBudgets.TryGetValue(player.PlayerId, out MovementBudget budget)) movementBudgets[player.PlayerId] = budget = new MovementBudget();
+                travelled = Vector3.Distance(previous.Position, command.Position);
+                if (!budget.TryMove(travelled, now, MaximumAgentSpeed)) { CorrectRejectedPose(player.PlayerId); return; }
                 Vector3 from = previous.Position + Vector3.up * .9f;
                 Vector3 delta = command.Position - previous.Position;
                 if (delta.sqrMagnitude > .01f && Physics.SphereCast(from, .25f, delta.normalized, out _, delta.magnitude, ~0, QueryTriggerInteraction.Ignore))
@@ -681,6 +687,12 @@ namespace BlindProtocol.Multiplayer
             }
             if ((command.IntValue & 4) != 0 && gameManager.GetCarriedChemical(player.PlayerId) != null)
                 gameManager.ExecuteAsAgent(player.PlayerId, gameManager.BreakCarriedChemical);
+            // Offline sprinting is audible; the host raises the same noise for remote Agents.
+            if ((command.IntValue & 4) != 0 && travelled > .1f && (!sprintNoiseAt.TryGetValue(player.PlayerId, out double nextNoise) || now >= nextNoise))
+            {
+                sprintNoiseAt[player.PlayerId] = now + .75;
+                gameManager.ReportNoise(command.Position, .65f);
+            }
             agentPoses[player.PlayerId] = new TransformSnapshot { Id = player.PlayerId, Position = command.Position, Yaw = command.Yaw,
                 CorrectionRevision = accepted.CorrectionRevision,
                 Flashlight = (command.IntValue & 1) != 0, Crouching = (command.IntValue & 2) != 0 };
@@ -692,6 +704,7 @@ namespace BlindProtocol.Multiplayer
             if (!agentPoses.TryGetValue(id, out TransformSnapshot pose)) return;
             pose.CorrectionRevision = PoseCorrectionProtocol.Next(pose.CorrectionRevision);
             poseTimes[id] = Time.unscaledTimeAsDouble;
+            movementBudgets.Remove(id);
             BroadcastSnapshot();
         }
 

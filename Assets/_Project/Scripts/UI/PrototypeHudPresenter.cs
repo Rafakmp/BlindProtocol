@@ -125,8 +125,39 @@ namespace BlindProtocol.UI
 
             BuildFieldPanel(canvasObject.transform);
             BuildHackerPanel(canvasObject.transform);
+            BuildCountdown(canvasObject.transform);
             BuildFailurePanel(canvasObject.transform);
             BuildVictoryPanel(canvasObject.transform);
+        }
+
+        // The escape countdown is the most urgent value on screen, for both roles. It shows the host's time.
+        private GameObject countdownPanel;
+        private TextMeshProUGUI countdownText;
+
+        private void BuildCountdown(Transform parent)
+        {
+            countdownPanel = CreatePanel("CountdownBanner", parent, VisualTheme.WithAlpha(VisualTheme.Background, .94f),
+                new Vector2(.40f, .842f), new Vector2(.60f, .908f), Vector2.zero, Vector2.zero, false);
+            VisualTheme.AddBorder(countdownPanel.transform, VisualTheme.Danger);
+            countdownPanel.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            countdownText = CreateText("CountdownText", countdownPanel.transform, 30f, TextAlignmentOptions.Center,
+                Vector2.zero, Vector2.one, new Vector2(8f, 2f), new Vector2(-8f, -2f));
+            countdownText.fontStyle = FontStyles.Bold;
+            countdownPanel.SetActive(false);
+        }
+
+        private void RefreshCountdown()
+        {
+            bool active = manager.EscapeActive && !manager.EscapeComplete && !manager.MissionFailed;
+            if (countdownPanel.activeSelf != active) countdownPanel.SetActive(active);
+            if (!active) return;
+            // The workstation keeps it inside the header so it never covers the status strip or map.
+            RectTransform banner = countdownPanel.GetComponent<RectTransform>();
+            banner.anchorMin = manager.HackerView ? new Vector2(.42f, .934f) : new Vector2(.40f, .842f);
+            banner.anchorMax = manager.HackerView ? new Vector2(.62f, .986f) : new Vector2(.60f, .908f);
+            int seconds = Mathf.CeilToInt(manager.EscapeRemainingSeconds);
+            countdownText.text = $"RED ALERT   {seconds / 60}:{seconds % 60:00}";
+            countdownText.color = seconds <= 30 && seconds % 2 == 0 ? VisualTheme.TextMain : VisualTheme.Danger;
         }
 
         // BP-05: mission failure screen. It covers both views and blocks the game underneath.
@@ -137,6 +168,7 @@ namespace BlindProtocol.UI
             GameObject card = CreatePanel("FailureCard", failurePanel.transform, VisualTheme.WithAlpha(VisualTheme.Panel, .98f),
                 new Vector2(.24f, .26f), new Vector2(.76f, .76f), Vector2.zero, Vector2.zero);
             AddAccentBar(card.transform, VisualTheme.Danger);
+            VisualTheme.AddBorder(card.transform, VisualTheme.Danger);
             TextMeshProUGUI heading = CreateText("FailureHeading", card.transform, 46f, TextAlignmentOptions.Center,
                 new Vector2(0f, .74f), new Vector2(1f, .93f), Vector2.zero, Vector2.zero);
             heading.text = "MISSION FAILED";
@@ -475,6 +507,7 @@ namespace BlindProtocol.UI
             GameObject card = CreatePanel("VictoryCard", victoryPanel.transform, VisualTheme.WithAlpha(VisualTheme.Panel, .98f),
                 new Vector2(.24f, .18f), new Vector2(.76f, .82f), Vector2.zero, Vector2.zero);
             AddAccentBar(card.transform, VisualTheme.Success);
+            VisualTheme.AddBorder(card.transform, VisualTheme.Success);
             TextMeshProUGUI heading = CreateText("VictoryHeading", card.transform, 48f, TextAlignmentOptions.Center,
                 new Vector2(0f, .80f), new Vector2(1f, .96f), Vector2.zero, Vector2.zero);
             heading.text = "PROTOCOL COMPLETE";
@@ -568,6 +601,7 @@ namespace BlindProtocol.UI
         {
             RefreshFailure();
             RefreshVictory();
+            RefreshCountdown();
             bool offline = manager.OfflineLocalTools;
             foreach (GameObject control in offlineOnlyControls) control.SetActive(offline);
             FieldPanel.SetActive(!manager.HackerView);
@@ -1163,7 +1197,7 @@ namespace BlindProtocol.UI
 
     public static class VisualTheme
     {
-        public const string BuildStamp = "BP-01..11 BUILD 9 FINAL TEST // 2026-12-10";
+        public const string BuildStamp = "BUILD 10 // MP SPRINT + ES // 2026-12-10";
 
         public static readonly Color Background = Hex(0x071014);
         public static readonly Color Panel = Hex(0x101A20);

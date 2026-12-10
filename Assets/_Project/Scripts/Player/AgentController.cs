@@ -57,6 +57,8 @@ namespace BlindProtocol.Player
 
         public void SetInputBlocked(bool blocked)
         {
+            // Called on every network snapshot: staying unblocked must not stop a moving Agent.
+            if (!blocked && !inputBlocked) return;
             inputBlocked = blocked;
             planarVelocity = Vector3.zero;
             CurrentPlanarSpeed = 0f;

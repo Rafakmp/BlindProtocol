@@ -20,6 +20,24 @@ namespace BlindProtocol.Tests
         private InputSettings.EditorInputBehaviorInPlayMode previousEditorInput;
 
         // Batch mode has no focused Game view, which otherwise swallows synthesized keyboard events.
+        // Network snapshots re-apply input ownership about ten times a second; that must not brake the Agent.
+        [Test]
+        public void ReapplyingUnblockedInputKeepsSprintVelocity()
+        {
+            GameObject actor = new("Sprint actor");
+            new GameObject("View").AddComponent<Camera>().transform.SetParent(actor.transform);
+            BlindProtocol.Player.AgentController agent = actor.AddComponent<BlindProtocol.Player.AgentController>();
+            System.Reflection.FieldInfo velocity = typeof(BlindProtocol.Player.AgentController)
+                .GetField("planarVelocity", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            agent.SetInputBlocked(false);
+            velocity.SetValue(agent, Vector3.forward * 7f);
+            agent.SetInputBlocked(false);
+            Assert.AreEqual(Vector3.forward * 7f, (Vector3)velocity.GetValue(agent));
+            agent.SetInputBlocked(true);
+            Assert.AreEqual(Vector3.zero, (Vector3)velocity.GetValue(agent));
+            Object.DestroyImmediate(actor);
+        }
+
         [SetUp]
         public void RouteInputToTheGame()
         {

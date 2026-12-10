@@ -321,3 +321,17 @@ Defects fixed in this pass:
 Campaign: the project configures one mission (`CampaignState.ConfiguredMissions`), so its successful extraction completes the campaign. No extra missions were invented.
 
 Render settings changed for BP-10 (`PC_RPAsset`, `PC_Renderer`): shadow map 2048 to 1024, cascades 4 to 2, shadow distance 50 to 30, soft shadows high to low, additional-light shadows off, opaque texture off, SSAO half resolution.
+
+## Sprint: multiplayer sprint, countdown banner, Spanish (2026-12-10, BUILD 10)
+
+| Item | Source | Compiled | Automated tests | Runtime | Multiplayer |
+|---|---|---|---|---|---|
+| Online Agent sprint | fixed | yes | input and movement-budget tests | not hand-played | loopback: host accepts bunched sprint poses |
+| Sprint noise for remote Agents | added | yes | loopback | no | loopback |
+| Shared countdown and online failure | already present, now tested | yes | loopback | editor screenshots | loopback |
+| Countdown banner, framed outcome cards | added | yes | - | editor screenshots | not seen on a client |
+| English / Spanish selector | added | yes | translator tests | editor screenshots | not seen on a client |
+
+Sprint root causes: (1) each snapshot (10 per second) called `AgentController.SetInputBlocked(false)`, which zeroed velocity; (2) the host judged distance per message, so jitter-bunched sprint poses were rejected.
+
+Spanish: `UI/Localization.cs` translates at render time. Covered: main menu, play online, lobby, pause, settings, tutorial, F1 briefing, HUD, prompts, common event messages, success and failure screens. Still English: some network and LAN status lines, rare gameplay messages, key-rebinding names and messages, the two-console countdown text, map room names, camera IDs, 3D legacy signs. Anything missing from the table is shown in English.

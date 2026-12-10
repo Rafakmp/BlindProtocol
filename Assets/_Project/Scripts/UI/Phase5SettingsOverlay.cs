@@ -57,6 +57,8 @@ namespace BlindProtocol.UI
         {
             manager = gameManager;
             agent = manager.Agent;
+            Localization.Load();
+            if (GetComponent<LocalizationBinder>() == null) gameObject.AddComponent<LocalizationBinder>();
             sensitivity = SafeValue(PlayerPrefs.GetFloat(SensitivityKey, .12f), .03f, .4f, .12f);
             invertY = PlayerPrefs.GetInt(InvertKey, 0) != 0;
             volume = SafeValue(PlayerPrefs.GetFloat(VolumeKey, 1f), 0f, 1f, 1f);
@@ -116,6 +118,9 @@ namespace BlindProtocol.UI
             keepDisplayButton.SetActive(DisplayChangePending);
         }
 
+        private TextMeshProUGUI languageLabel;
+        private static string LanguageLabel() => "LANGUAGE / IDIOMA: " + (Localization.Language == GameLanguage.Spanish ? "ESPA\u00D1OL" : "ENGLISH");
+
         private string DisplayLabel() => "Display: " + (displayMode == 0 ? "Fullscreen" : "Windowed small (1280x720)");
 
         private void ApplyDisplayMode()
@@ -155,8 +160,8 @@ namespace BlindProtocol.UI
                 + (Time.unscaledTime < captionUntil ? lastMessage : string.Empty);
             // Captions stay off menus and end screens, and sit in free space for each role.
             bool blocked = panel.activeSelf || manager.MenuOpen || manager.EscapeComplete || manager.MissionFailed;
-            caption.rectTransform.anchorMin = manager.HackerView ? new Vector2(.02f, 0f) : new Vector2(.2f, .16f);
-            caption.rectTransform.anchorMax = manager.HackerView ? new Vector2(.65f, .095f) : new Vector2(.8f, .235f);
+            caption.rectTransform.anchorMin = manager.HackerView ? new Vector2(.665f, .05f) : new Vector2(.2f, .16f);
+            caption.rectTransform.anchorMax = manager.HackerView ? new Vector2(.975f, .24f) : new Vector2(.8f, .235f);
             caption.gameObject.SetActive(subtitles && !blocked && caption.text.Length > 0);
         }
 
@@ -233,7 +238,13 @@ namespace BlindProtocol.UI
             contentObject.GetComponent<UnityEngine.UI.ContentSizeFitter>().verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
             AddText("ACCESSIBILITY AND SETTINGS // F10", 28, 70);
             values = AddText(string.Empty, 20, 210);
-            // Display first, so the confirm button is visible without scrolling.
+            languageLabel = AddButton(LanguageLabel(), () =>
+            {
+                Localization.SetLanguage(Localization.Language == GameLanguage.English ? GameLanguage.Spanish : GameLanguage.English);
+                languageLabel.text = LanguageLabel();
+                Refresh();
+            });
+            // Display next, so the confirm button is visible without scrolling.
             displayStatus = AddText(DisplayLabel(), 18, 28);
             keepDisplayButton = AddButton("KEEP THIS DISPLAY", KeepDisplayMode).transform.parent.gameObject;
             keepDisplayButton.SetActive(false);
@@ -388,6 +399,7 @@ namespace BlindProtocol.UI
         private void Refresh()
         {
             if (values == null) return;
+            if (languageLabel != null) languageLabel.text = LanguageLabel();
             values.text = $"{(paused ? "MISSION PAUSED" : "ONLINE MISSION CONTINUES")} // F10 close\nSensitivity: {sensitivity:0.00} // Invert Y: {(invertY ? "ON" : "OFF")}\nAudio: {volume:0%} // Text: {textScale:0.0}x\nContrast: {(highContrast ? "HIGH" : "STANDARD")} // Captions: {(subtitles ? "ON" : "OFF")}\nCurrent difficulty: {manager.DifficultyName}\nNext mission: {MissionConfiguration.Selected} (new start only)\nSettings shared on this computer. Scroll for controls.";
         }
 

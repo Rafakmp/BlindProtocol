@@ -44,6 +44,7 @@ namespace BlindProtocol.Tests
         [UnityTearDown]
         public IEnumerator Shutdown()
         {
+            Time.timeScale = 1f;
             if (client != null)
             {
                 client.Shutdown();
@@ -142,6 +143,32 @@ namespace BlindProtocol.Tests
             yield return Wait(() => latest.Authority.Phase == MultiplayerSessionPhase.Running, "second match");
             Assert.That(PoseCorrectionProtocol.NeedsApply(Pose(agentId).CorrectionRevision, firstRevision), Is.True,
                 "The client must be moved back to spawn for the rematch.");
+
+            // Sprinting: poses that network jitter delivers together must be accepted, and guards must hear them.
+            Vector3 spawn = manager.Layout.AgentSpawn;
+            uint revision = Pose(agentId).CorrectionRevision;
+            float alertBefore = manager.Alert;
+            yield return new WaitForSecondsRealtime(.4f);
+            for (int step = 1; step <= 3; step++) SendPose(spawn + Vector3.right * (.7f * step), revision, 4);
+            Vector3 destination = spawn + Vector3.right * 2.1f;
+            yield return Wait(() => Vector3.Distance(Pose(agentId).Position, destination) < .05f, "sprint poses accepted");
+            Assert.That(Pose(agentId).CorrectionRevision, Is.EqualTo(revision), "A sprinting Agent was pulled back.");
+            Assert.That(manager.Alert, Is.GreaterThan(alertBefore), "Remote sprinting made no noise.");
+
+            // One countdown, owned by the host, ending in the same failure for the client.
+            manager.AddAlert(100f);
+            yield return Wait(() => latest.EscapeActive, "countdown in snapshot");
+            float remaining = latest.EscapeRemaining;
+            yield return new WaitForSecondsRealtime(.6f);
+            Assert.That(latest.EscapeRemaining, Is.LessThan(remaining));
+            Assert.That(latest.EscapeRemaining, Is.EqualTo(manager.EscapeRemainingSeconds).Within(.5f));
+            Time.timeScale = 100f;
+            yield return Wait(() => latest.MissionFailed, "failure in snapshot");
+            Time.timeScale = 1f;
+            Assert.That(latest.EscapeComplete, Is.False);
+            Assert.That(latest.FailureReason, Is.Not.Empty);
+            session.ReturnToLobby();
+            yield return Wait(() => latest.Authority.Phase == MultiplayerSessionPhase.Lobby && !latest.MissionFailed, "lobby after failure");
         }
 
         private IEnumerator ConnectAgent()
@@ -165,6 +192,19 @@ namespace BlindProtocol.Tests
                 latest = JsonUtility.FromJson<GameplaySnapshot>(json);
             });
             yield return Wait(() => client.IsConnectedClient && latest?.Authority != null, "client connect");
+        }
+
+        private void SendPose(Vector3 position, uint revision, int flags)
+        {
+            string json = JsonUtility.ToJson(new MultiplayerCommand
+            {
+                Type = MultiplayerCommandType.AgentPose, Position = position, CorrectionRevision = revision,
+                IntValue = flags, Sequence = ++sequence
+            });
+            using FastBufferWriter writer = new(FastBufferWriter.GetWriteSize(json), Allocator.Temp);
+            writer.WriteValueSafe(json);
+            client.CustomMessagingManager.SendNamedMessage("bp-command-v1", NetworkManager.ServerClientId, writer,
+                NetworkDelivery.ReliableFragmentedSequenced);
         }
 
         private void Send(MultiplayerCommandType type, string target = null, int value = 0)

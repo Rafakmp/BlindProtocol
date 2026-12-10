@@ -48,6 +48,22 @@ namespace BlindProtocol.Multiplayer
         }
     }
 
+    // Network jitter delivers poses in bunches, so distance is budgeted over time, not per message.
+    public sealed class MovementBudget
+    {
+        private const double Burst = 4, Tolerance = .25;
+        private double metres = Burst;
+        private double previous = double.NaN;
+        public bool TryMove(double distance, double now, double maximumSpeed)
+        {
+            if (!double.IsNaN(previous)) metres = Math.Min(Burst, metres + Math.Max(0, now - previous) * maximumSpeed);
+            previous = now;
+            if (distance > metres + Tolerance) return false;
+            metres = Math.Max(0, metres - distance);
+            return true;
+        }
+    }
+
     public sealed class CommandRateLimiter
     {
         private const double Capacity = 40, RefillPerSecond = 30;

@@ -217,3 +217,16 @@ Nobody has run this yet. Please check, in order:
 ### 12.4 Frame-time measurement
 
 `BlindProtocol.exe -bp-benchmark -bp-profile <name> -screen-width 1920 -screen-height 1080 -screen-fullscreen 1` skips the menus, removes the 60 FPS cap and turns the view. Close after about 40 s; the result is in `%USERPROFILE%\AppData\LocalLow\DefaultCompany\BlindProtocol\Diagnostics\session-<name>-last.json`.
+
+## 13. BUILD 10 checks (2026-12-10)
+
+Build: `Builds/BlindProtocol-Windows-20261210-Build10/BlindProtocol.exe`; the main menu shows `BUILD 10 // MP SPRINT + ES`. Not launched after building.
+
+Automated: EditMode 117 passed; PlayMode 16 passed, 1 skipped (screenshots).
+
+Two-computer checks still needed (both players on BUILD 10):
+
+1. As the Field Agent, hold Shift for several seconds. Speed must be clearly faster than walking, with no pull-back.
+2. Sprint near a guard: the guard should come to investigate.
+3. Raise a red alert: both screens show the same countdown; at zero both show MISSION FAILED.
+4. F10, language button: switch to Español and back. Restart the game and confirm the choice is kept.

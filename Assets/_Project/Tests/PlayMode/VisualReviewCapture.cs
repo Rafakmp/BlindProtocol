@@ -92,6 +92,26 @@ namespace BlindProtocol.Tests
             Face(manager.ExitPosition, 0f);
             yield return Capture("12-victory", 1920, 1080);
             yield return Capture("13-victory-small", 960, 540);
+
+            Localization.SetLanguage(GameLanguage.Spanish);
+            manager.RestartShortMission();
+            yield return Capture("20-es-field", 1280, 720);
+            menu.ShowMenu();
+            yield return Capture("21-es-menu", 1280, 720);
+            menu.SendMessage("PlayOffline");
+            settings.OpenMenu();
+            yield return Capture("22-es-settings", 1280, 720);
+            settings.SendMessage("SetOpen", false);
+            manager.AddAlert(100f);
+            yield return Capture("23-es-countdown-field", 1280, 720);
+            manager.ToggleHackerView();
+            yield return Capture("24-es-countdown-hacker", 1280, 720);
+            manager.ToggleHackerView();
+            Time.timeScale = 100f;
+            yield return new WaitForSecondsRealtime(1.6f);
+            Time.timeScale = 1f;
+            yield return Capture("25-es-failure", 1280, 720);
+            Localization.SetLanguage(GameLanguage.English);
         }
 
         private void Face(Vector3 position, float yaw)
